@@ -18,6 +18,25 @@ const GENERIC_MEDIA_TITLE_TOKENS = new Set([
   'version', 'complete', 'full', 'movie', 'film', 'video', 'collection', 'pack'
 ]);
 
+// "Part three" style words (EN/CZ/SK, accents removed). They say which part
+// of a film series a file is, but never which film: "Scarlett část třetí"
+// shares them with "Duna: Část třetí". They are therefore not distinctive
+// title words, and their number is compared like "Part 3".
+const PART_WORDS = ['part', 'chapter', 'cast', 'dil', 'diel', 'kapitola'];
+const ORDINAL_WORDS = {
+  two: 2, second: 2, druha: 2, druhy: 2, druhe: 2,
+  three: 3, third: 3, treti: 3, tretia: 3, tretie: 3,
+  four: 4, fourth: 4, ctvrta: 4, ctvrty: 4, ctvrte: 4, stvrta: 4, stvrty: 4, stvrte: 4,
+  five: 5, fifth: 5, pata: 5, paty: 5, pate: 5
+};
+const SEQUEL_TOKENS = new Set([...PART_WORDS, ...Object.keys(ORDINAL_WORDS), 'ii', 'iii', 'iv']);
+const ORDINAL_AFTER_PART = new RegExp(`\\b(?:${PART_WORDS.join('|')})\\s+(${Object.keys(ORDINAL_WORDS).join('|')})\\b`);
+const ORDINAL_BEFORE_PART = new RegExp(`\\b(${Object.keys(ORDINAL_WORDS).join('|')})\\s+(?:${PART_WORDS.join('|')})\\b`);
+
+// Files that are not the film itself. A word that is part of the title
+// (Trailer Park Boys) does not count.
+const NOT_THE_FILM_WORDS = ['trailer', 'teaser', 'sample', 'featurette'];
+
 const BUILTIN_TITLE_ALIASES = Object.freeze({
   tt33612209: [
     'The Devil Wears Prada 2',
@@ -141,12 +160,16 @@ function extractSequelNumber(value) {
     if (/^\d+$/.test(token)) return Number(token);
     return ({ ii: 2, iii: 3, iv: 4, v: 5 })[token] || 0;
   }
+  const ordinal = n.match(ORDINAL_AFTER_PART) || n.match(ORDINAL_BEFORE_PART);
+  if (ordinal) return ORDINAL_WORDS[ordinal[1]];
   const standalone = [...n.matchAll(/\b([2-5])\b/g)];
   return standalone.length ? Number(standalone[standalone.length - 1][1]) : 0;
 }
 
+// Underscores and dots separate a year too ("Scarlett_1994_"), letters and
+// digits do not ("1920x1080" is a resolution, not 1920).
 function getYears(name) {
-  return [...String(name || '').matchAll(/\b(19\d{2}|20\d{2})\b/g)].map(match => match[1]);
+  return [...String(name || '').matchAll(/(?<![a-z0-9])(19\d{2}|20\d{2})(?![a-z0-9])/gi)].map(match => match[1]);
 }
 
 function sequelMismatch(name, meta, aliases = getTitleAliases(meta)) {
@@ -231,7 +254,8 @@ function aliasMatchScore(fileName, alias) {
   const stop = new Set(['the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'at', 'with', 'for', 'from']);
   const titleTokens = title.split(' ').filter(x => (x.length > 1 || /^\d+$/.test(x)) && !stop.has(x));
   const lexicalTokens = titleTokens.filter(x => !/^\d+$/.test(x));
-  const distinctiveTokens = lexicalTokens.filter(x => !GENERIC_MEDIA_TITLE_TOKENS.has(x));
+  const notDistinctive = x => GENERIC_MEDIA_TITLE_TOKENS.has(x) || SEQUEL_TOKENS.has(x);
+  const distinctiveTokens = lexicalTokens.filter(x => !notDistinctive(x));
   const strictShortTitle = lexicalTokens.length === 1;
   const fileTokens = file.split(' ').filter(Boolean);
   const used = new Set();
@@ -248,7 +272,7 @@ function aliasMatchScore(fileName, alias) {
     if (index >= 0) {
       used.add(index);
       matched++;
-      if (!isNumber && !GENERIC_MEDIA_TITLE_TOKENS.has(expected)) distinctiveMatched++;
+      if (!isNumber && !notDistinctive(expected)) distinctiveMatched++;
     }
   }
 
@@ -276,6 +300,12 @@ function titleMatchScore(fileName, meta, type) {
   let score = 0;
   const reasons = [];
 
+  const fileWords = new Set(normalize(fileName).split(' '));
+  const titleWords = new Set(aliases.flatMap(alias => normalize(alias).split(' ')));
+  const notTheFilm = NOT_THE_FILM_WORDS.find(word => fileWords.has(word) && !titleWords.has(word));
+  if (notTheFilm) {
+    return { reject: true, score: -999, reasons: [`${notTheFilm} reject`] };
+  }
   if (type === 'movie' && hasEpisodePattern(fileName)) {
     return { reject: true, score: -999, reasons: ['movie-episode-pattern reject'] };
   }
@@ -327,6 +357,10 @@ function titleMatchScore(fileName, meta, type) {
       } else if (strongTitle && diff <= 2) {
         score -= 45;
         reasons.push('year off by 2 strong-title -45');
+      } else if (strongTitle && type === 'movie') {
+        // Same title, another decade: a remake or an unrelated film. Dubbing
+        // points must not be able to outweigh that.
+        return { reject: true, score: -999, reasons: ['different-year movie reject'], seriesKind };
       } else if (strongTitle) {
         score -= 90;
         reasons.push('different-year strong-title -90');
@@ -475,7 +509,7 @@ function sizeScore(bytes) {
 
 function badQualityPenalty(name) {
   const n = normalize(name);
-  if (/\b(cam|hdcam|ts|telesync|tc|workprint|trailer|sample)\b/.test(n)) return [-120, 'bad-release -120'];
+  if (/\b(cam|hdcam|ts|telesync|tc|workprint)\b/.test(n)) return [-120, 'bad-release -120'];
   return [0, null];
 }
 
