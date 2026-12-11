@@ -9,3 +9,5 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20.19.4
+      - key: FASTSHARE_PLAY_MODE
+        value: redirect

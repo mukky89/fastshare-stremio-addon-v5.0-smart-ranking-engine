@@ -7,6 +7,16 @@ const TOKEN_TTL_MS = Math.max(5 * 60 * 1000, Number(process.env.FASTSHARE_PLAY_T
 const TOKEN_MAX = Math.max(100, Number(process.env.FASTSHARE_PLAY_TOKEN_MAX || 5000));
 const proxyTargets = new Map();
 
+// FASTSHARE_PLAY_MODE=redirect answers /play/<token> with a 302 to FastShare,
+// so video bytes go straight from FastShare to the player instead of through
+// this server. Use it on hosts with small bandwidth allowances (Render free:
+// 5 GB/month). Default "proxy" keeps the byte proxy needed by iOS NuvioWeb.
+function playMode() {
+  return String(process.env.FASTSHARE_PLAY_MODE || 'proxy').trim().toLowerCase() === 'redirect'
+    ? 'redirect'
+    : 'proxy';
+}
+
 function publicBaseUrl(req) {
   const forwarded = String(req?.get?.('x-forwarded-proto') || '').split(',')[0].trim();
   const protocol = forwarded || req?.protocol || 'https';
@@ -137,6 +147,12 @@ async function proxyHandler(req, res) {
   }
   if (!isAllowedFastShareUrl(target.url)) {
     res.status(403).json({ error: 'Unsupported playback host.' });
+    return;
+  }
+
+  if (playMode() === 'redirect') {
+    res.set('Cache-Control', 'private, no-store');
+    res.redirect(302, target.url);
     return;
   }
 
