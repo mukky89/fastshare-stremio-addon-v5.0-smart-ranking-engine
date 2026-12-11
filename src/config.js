@@ -1,6 +1,6 @@
 'use strict';
 
-const VERSION = '7.22.3';
+const VERSION = '7.23.0';
 const PORT = Number(process.env.PORT || 10000);
 const BASE_URL = String(process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const API = 'https://fastshare.cz/api/api_kodi.php';

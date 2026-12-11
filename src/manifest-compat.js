@@ -3,6 +3,7 @@
 const { CATALOGS, preferredLocalizedTitle } = require('./catalogs');
 const { VERSION, TMDB_API_KEY, TMDB_READ_ACCESS_TOKEN } = require('./config');
 const { manifestCatalogs } = require('./browse-catalogs');
+const { seasonalBackground } = require('./seasonal-theme');
 const { decodeConfig, parsePrefs } = require('./stream-presenter');
 require('./catalog-profile');
 
@@ -36,6 +37,7 @@ function installManifestCompat(runtime) {
       name: 'FastShare + Webshare',
       description: 'Filmy a seriály z ⚡ FastShare a 🌐 Webshare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.',
       logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
+      background: seasonalBackground(baseUrl),
       resources: ['catalog', 'meta', 'stream'],
       types: ['movie', 'series', 'tv'],
       catalogs: manifestCatalogs(

@@ -3,6 +3,7 @@
 const { login: fastshareLogin } = require('./fastshare');
 const { login: webshareLogin } = require('./webshare');
 const { parsePrefs, decodeConfig } = require('./stream-presenter');
+const { seasonalPageCss } = require('./seasonal-theme');
 const { ROW_GROUPS } = require('./browse-catalogs');
 
 function esc(value) {
@@ -96,7 +97,7 @@ function installConfigurator(runtime) {
   }
 
   function page(body) {
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FastShare + Webshare konfigurátor</title><link rel="icon" href="/logo.png"><style>body{font-family:Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;background:#111;color:#eee}h1{display:flex;align-items:center;gap:12px}h1 img{width:48px;height:48px;border-radius:10px}input,select,button{font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;background:#222;color:#fff;width:100%;box-sizing:border-box;margin:8px 0}label{display:block;margin-top:10px;color:#bbb}label.check{display:flex;align-items:center;gap:10px;color:#eee}label.check input{width:auto;margin:0}button{background:#1976d2;cursor:pointer}.box{background:#1b1b1b;padding:18px;border-radius:12px;margin:12px 0}.warn{color:#ffd166}.ok{color:#8ee59b}.bad{color:#ff8f8f}.hint{color:#999;font-size:14px}textarea{width:100%;min-height:96px;background:#0b0b0b;color:#9cdcfe;border:1px solid #444;border-radius:8px;padding:10px;box-sizing:border-box}a{color:#8ab4ff;display:inline-block;margin:8px 0}</style></head><body>${body}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FastShare + Webshare konfigurátor</title><link rel="icon" href="/logo.png"><style>body{font-family:Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;background:#111;color:#eee}h1{display:flex;align-items:center;gap:12px}h1 img{width:48px;height:48px;border-radius:10px}input,select,button{font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;background:#222;color:#fff;width:100%;box-sizing:border-box;margin:8px 0}label{display:block;margin-top:10px;color:#bbb}label.check{display:flex;align-items:center;gap:10px;color:#eee}label.check input{width:auto;margin:0}button{background:#1976d2;cursor:pointer}.box{background:#1b1b1b;padding:18px;border-radius:12px;margin:12px 0}.warn{color:#ffd166}.ok{color:#8ee59b}.bad{color:#ff8f8f}.hint{color:#999;font-size:14px}textarea{width:100%;min-height:96px;background:#0b0b0b;color:#9cdcfe;border:1px solid #444;border-radius:8px;padding:10px;box-sizing:border-box}a{color:#8ab4ff;display:inline-block;margin:8px 0}${seasonalPageCss()}</style></head><body>${body}</body></html>`;
   }
 
   function form(saved = {}, existingToken = '') {

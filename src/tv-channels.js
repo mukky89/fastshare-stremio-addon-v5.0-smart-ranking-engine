@@ -9,6 +9,7 @@
 // has no stream.
 
 const path = require('node:path');
+const { seasonalBackground } = require('./seasonal-theme');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const JOJ_REFERER = 'https://media.joj.sk/';
@@ -153,6 +154,7 @@ function tvMeta(item, baseUrl = '') {
     poster: logo,
     posterShape: 'landscape',
     logo,
+    background: seasonalBackground(baseUrl),
     genres: [item.group],
     description: `Živé vysielanie stanice ${item.name} z jej bezplatného webového prehrávača.`,
     behaviorHints: { defaultVideoId: item.id }

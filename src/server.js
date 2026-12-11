@@ -42,6 +42,7 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use('/badges', express.static(path.join(__dirname, '..', 'public', 'badges'), { maxAge: '30d' }));
 app.get('/logo.png', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'logo.png'), { maxAge: '7d' }));
+app.get('/xmas-bg.png', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'xmas-bg.png'), { maxAge: '7d' }));
 
 function b64urlEncode(obj) {
   return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
