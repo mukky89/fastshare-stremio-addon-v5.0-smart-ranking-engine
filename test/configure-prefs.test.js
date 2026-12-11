@@ -44,6 +44,8 @@ test('unticked row groups are stored as hidden; an old form without row boxes hi
     ['tv', 'xmas', 'local', '4k', 'genres', 'concerts']);
   assert.deepEqual(prefsFromForm({ rowsShown: '1', rows: 'popular' }).hideRows,
     ['tv', 'latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
+  assert.deepEqual(prefsFromForm({ rowsShown: '1', rows: 'tv' }).hideRows,
+    ['popular', 'latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
   assert.deepEqual(prefsFromForm({}).hideRows, []);
   const html = settingsFields({ hideRows: ['xmas'] });
   assert.match(html, /name="rows" value="popular" checked/);

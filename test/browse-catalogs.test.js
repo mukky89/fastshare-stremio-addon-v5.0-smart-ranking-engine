@@ -23,8 +23,8 @@ test('browse catalogs are only advertised when TMDB matching is available', () =
 
   const withTmdb = manifestCatalogs(SEARCH, { tmdb: true });
   assert.deepEqual(withTmdb.map(c => c.id), [
-    'unified-popular-movies', 'unified-popular-series',
     'unified-tv',
+    'unified-popular-movies', 'unified-popular-series',
     'unified-latest-movies', 'unified-latest-series',
     'unified-xmas-movies', 'unified-xmas-czsk',
     'unified-czsk-movies', 'unified-czsk-series',
@@ -44,7 +44,7 @@ test('row groups switched off in the settings are left out of the manifest', () 
   assert.equal(ids.some(id => id.startsWith('unified-genre-')), false);
   assert.ok(ids.includes('unified-popular-movies'));
   assert.ok(ids.includes('unified-search-movies'), 'search is never hidden');
-  assert.deepEqual(ROW_GROUPS.map(g => g.id), ['popular', 'tv', 'latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
+  assert.deepEqual(ROW_GROUPS.map(g => g.id), ['tv', 'popular', 'latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
 });
 
 test('genre rows and concerts get no genre filter, broad rows do', () => {

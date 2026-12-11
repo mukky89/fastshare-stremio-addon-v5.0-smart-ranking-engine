@@ -10,8 +10,8 @@
 const { TV_GROUPS } = require('./tv-channels');
 
 const ROW_GROUPS = [
+  { id: 'tv', label: '📺 TV stanice (JOJ, STVR, TA3 a ďalšie)' },
   { id: 'popular', label: '🔥 Populárne filmy a seriály' },
-  { id: 'tv', label: '📺 TV stanice (JOJ, Markíza, STVR, TA3…)' },
   { id: 'latest', label: '🆕 Najnovšie dostupné filmy a seriály' },
   { id: 'xmas', label: '🎄 Vianočné filmy a CZ/SK vianočné rozprávky' },
   { id: 'dub', label: '🇨🇿🇸🇰 CZ/SK dabované filmy a seriály' },
@@ -22,9 +22,9 @@ const ROW_GROUPS = [
 ];
 
 const BROWSE_CATALOGS = [
+  { id: 'unified-tv', type: 'tv', name: '📺 TV stanice', group: 'tv', genre: false, options: TV_GROUPS, needsTmdb: false },
   { id: 'unified-popular-movies', type: 'movie', name: '🔥 Populárne filmy', group: 'popular', genre: true },
   { id: 'unified-popular-series', type: 'series', name: '🔥 Populárne seriály', group: 'popular', genre: true },
-  { id: 'unified-tv', type: 'tv', name: '📺 TV stanice', group: 'tv', genre: false, options: TV_GROUPS, needsTmdb: false },
   { id: 'unified-latest-movies', type: 'movie', name: '🆕 Najnovšie dostupné filmy', group: 'latest', genre: true },
   { id: 'unified-latest-series', type: 'series', name: '🆕 Najnovšie dostupné seriály', group: 'latest', genre: true },
   { id: 'unified-xmas-movies', type: 'movie', name: '🎄 Vianočné filmy', group: 'xmas', genre: true },
