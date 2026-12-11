@@ -141,3 +141,15 @@ test('adapted Nard language filters require explicit AUDIO token', () => {
   assert.match(filter.pattern, /\\s\+AUDIO/);
   assert.doesNotMatch(filter.pattern, /AUDIO\)\?/);
 });
+
+test('FastShare streams start with a FastShare label like Webshare streams do', () => {
+  const name = 'Nocturne.S01E08.2160p.CZ.titulky.mkv';
+  const file = { name, size: 7 * 1024 ** 3, quality: '4K', audio: detectAudio(name), ext: 'MKV', durationText: '42:09', url: 'https://example.invalid/video.mkv' };
+  const recommended = streamObj(file, 'hash', true).title.split('\n')[0];
+  const other = streamObj(file, 'hash', false).title.split('\n')[0];
+  assert.match(recommended, /^FastShare • ⭐ Odporúčané • /);
+  assert.match(other, /^FastShare • /);
+
+  const bare = { name: 'video', size: 0, quality: '', audio: detectAudio('video'), ext: '', durationText: '', url: 'https://example.invalid/video' };
+  assert.equal(streamObj(bare, 'hash', false).title.split('\n')[0], 'FastShare');
+});

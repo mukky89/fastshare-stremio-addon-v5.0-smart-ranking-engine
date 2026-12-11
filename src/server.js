@@ -96,7 +96,8 @@ function streamObj(file, hash, recommended) {
   const bits = [file.quality, size, file.ext, file.durationText].filter(Boolean).join(' • ');
   const lang = [file.audio.label, ...(file.audio.subs || [])].filter(Boolean).join(' • ');
   const badgeTags = detectBadgeTags(file.name, file);
-  const firstLine = [recommended ? '⭐ Odporúčané' : '', ...badgeTags].filter(Boolean).join(' • ') || 'FastShare';
+  // Lead with the provider, like Webshare streams do, so the two are easy to tell apart.
+  const firstLine = ['FastShare', recommended ? '⭐ Odporúčané' : '', ...badgeTags].filter(Boolean).join(' • ');
   const title = `${firstLine}\n${file.name}\n${bits}\n${lang}`;
   return {
     name: `FastShare${file.audio.key !== 'any' ? ' ' + file.audio.key.replace('-', '/') : ''}`,
