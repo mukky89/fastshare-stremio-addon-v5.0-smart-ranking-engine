@@ -414,5 +414,10 @@ module.exports = {
   nativeLocaleAllowed,
   tmdbCandidates,
   tmdbLocalCandidates,
-  catalogCandidates
+  catalogCandidates,
+  authProviders,
+  availabilityForMeta,
+  metaToCatalogItem,
+  tmdbUrl,
+  tmdbHeaders
 };

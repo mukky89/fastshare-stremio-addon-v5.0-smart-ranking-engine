@@ -77,6 +77,19 @@ class SnapshotCache {
   async get(key, build) {
     const hit = this.entries.get(key);
     if (hit && (!hit.at || Date.now() - hit.at < this.ttl)) return hit.promise;
+    if (hit) {
+      // Stale: answer with the previous snapshot right away and rebuild once
+      // in the background; a failed rebuild keeps the old snapshot.
+      if (!hit.refreshing) {
+        hit.refreshing = Promise.resolve().then(build).then(value => {
+          hit.promise = Promise.resolve(value);
+          hit.at = Date.now();
+        }).catch(error => {
+          console.error('[snapshot-refresh-error]', String(error?.message || error));
+        }).finally(() => { hit.refreshing = null; });
+      }
+      return hit.promise;
+    }
     const entry = { at: 0 };
     entry.promise = Promise.resolve().then(build).then(value => { entry.at = Date.now(); return value; }).catch(error => {
       if (this.entries.get(key) === entry) this.entries.delete(key);

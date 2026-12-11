@@ -3,6 +3,7 @@
 const { CATALOGS, preferredLocalizedTitle } = require('./catalogs');
 const { VERSION, TMDB_API_KEY, TMDB_READ_ACCESS_TOKEN } = require('./config');
 const { manifestCatalogs } = require('./browse-catalogs');
+const { decodeConfig, parsePrefs } = require('./stream-presenter');
 require('./catalog-profile');
 
 const VISIBLE_CATALOGS = new Set([
@@ -39,7 +40,7 @@ function installManifestCompat(runtime) {
       types: ['movie', 'series'],
       catalogs: manifestCatalogs(
         CATALOGS.filter(item => VISIBLE_CATALOGS.has(item.id)),
-        { tmdb: Boolean(TMDB_API_KEY || TMDB_READ_ACCESS_TOKEN) }
+        { tmdb: Boolean(TMDB_API_KEY || TMDB_READ_ACCESS_TOKEN), hideRows: configToken ? parsePrefs(decodeConfig(configToken)).hideRows : [] }
       ),
       idPrefixes: ['tt', 'concert', 'person-credit:'],
       behaviorHints: {

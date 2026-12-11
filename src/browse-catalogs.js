@@ -1,17 +1,42 @@
 'use strict';
 
-// Board/Discover catalogs of titles that are actually available on the
-// viewer's FastShare/Webshare. They are served by catalog-finalizer through
-// the provider-recent path (a few "recently uploaded" searches matched to
-// TMDB), so they are only advertised when a TMDB key is configured; without
-// one every match fails and the rows would be empty.
+// Board rows of titles that are actually available on the viewer's
+// FastShare/Webshare, in board order. "latest", "dub" and "4k" rows are served
+// by catalog-finalizer (recently uploaded files matched to TMDB), concerts by
+// the concert pipeline and the rest by curated-catalogs (a TMDB list checked
+// title by title). All of them need TMDB, so they are only advertised when a
+// TMDB key is configured; without one the rows would be empty.
+
+const ROW_GROUPS = [
+  { id: 'popular', label: '🔥 Populárne filmy a seriály' },
+  { id: 'latest', label: '🆕 Najnovšie dostupné filmy a seriály' },
+  { id: 'xmas', label: '🎄 Vianočné filmy a CZ/SK vianočné rozprávky' },
+  { id: 'dub', label: '🇨🇿🇸🇰 CZ/SK dabované filmy a seriály' },
+  { id: 'local', label: '🎞️ České a slovenské filmy a seriály' },
+  { id: '4k', label: '🎬 4K CZ/SK dabované filmy' },
+  { id: 'genres', label: '🎭 Žánre: Akčné, Komédie, Romantické, Drámy, Thrillery, Horory' },
+  { id: 'concerts', label: '🎵 Koncerty' }
+];
 
 const BROWSE_CATALOGS = [
-  { id: 'unified-latest-movies', type: 'movie', name: '🆕 Najnovšie dostupné filmy' },
-  { id: 'unified-latest-series', type: 'series', name: '🆕 Najnovšie dostupné seriály' },
-  { id: 'unified-czsk-movies', type: 'movie', name: '🇨🇿🇸🇰 CZ/SK dabované filmy' },
-  { id: 'unified-czsk-series', type: 'series', name: '🇨🇿🇸🇰 CZ/SK dabované seriály' },
-  { id: 'unified-4k-czsk', type: 'movie', name: '🎬 4K CZ/SK dabované filmy' }
+  { id: 'unified-popular-movies', type: 'movie', name: '🔥 Populárne filmy', group: 'popular', genre: true },
+  { id: 'unified-popular-series', type: 'series', name: '🔥 Populárne seriály', group: 'popular', genre: true },
+  { id: 'unified-latest-movies', type: 'movie', name: '🆕 Najnovšie dostupné filmy', group: 'latest', genre: true },
+  { id: 'unified-latest-series', type: 'series', name: '🆕 Najnovšie dostupné seriály', group: 'latest', genre: true },
+  { id: 'unified-xmas-movies', type: 'movie', name: '🎄 Vianočné filmy', group: 'xmas', genre: true },
+  { id: 'unified-xmas-czsk', type: 'movie', name: '🎄 CZ/SK vianočné rozprávky', group: 'xmas', genre: false },
+  { id: 'unified-czsk-movies', type: 'movie', name: '🇨🇿🇸🇰 CZ/SK dabované filmy', group: 'dub', genre: true },
+  { id: 'unified-czsk-series', type: 'series', name: '🇨🇿🇸🇰 CZ/SK dabované seriály', group: 'dub', genre: true },
+  { id: 'unified-local-movies', type: 'movie', name: '🎞️ České a slovenské filmy', group: 'local', genre: true },
+  { id: 'unified-local-series', type: 'series', name: '📺 České a slovenské seriály', group: 'local', genre: true },
+  { id: 'unified-4k-czsk', type: 'movie', name: '🎬 4K CZ/SK dabované filmy', group: '4k', genre: true },
+  { id: 'unified-genre-action', type: 'movie', name: '💥 Akčné filmy', group: 'genres', genre: false },
+  { id: 'unified-genre-comedy', type: 'movie', name: '😂 Komédie', group: 'genres', genre: false },
+  { id: 'unified-genre-romance', type: 'movie', name: '❤️ Romantické filmy', group: 'genres', genre: false },
+  { id: 'unified-genre-drama', type: 'movie', name: '🎭 Drámy', group: 'genres', genre: false },
+  { id: 'unified-genre-thriller', type: 'movie', name: '🔪 Thrillery', group: 'genres', genre: false },
+  { id: 'unified-genre-horror', type: 'movie', name: '👻 Horory', group: 'genres', genre: false },
+  { id: 'unified-concerts', type: 'movie', name: '🎵 Koncerty', group: 'concerts', genre: false }
 ];
 
 // Slovak dropdown label -> genre names used by Cinemeta and TMDB metadata.
@@ -47,14 +72,15 @@ const GENRE_PATTERNS = Object.fromEntries(Object.entries(GENRE_LABELS).map(([lab
   names.map(name => new RegExp(`(^|[^a-z])${escapeRegex(name)}([^a-z]|$)`, 'i'))
 ]));
 
-function manifestCatalogs(searchCatalogs = [], { tmdb = false } = {}) {
+function manifestCatalogs(searchCatalogs = [], { tmdb = false, hideRows = [] } = {}) {
+  const hidden = new Set(hideRows || []);
   const browse = tmdb
-    ? BROWSE_CATALOGS.map(item => ({
+    ? BROWSE_CATALOGS.filter(item => !hidden.has(item.group)).map(item => ({
       id: item.id,
       type: item.type,
       name: item.name,
       extra: [
-        { name: 'genre', options: Object.keys(GENRE_LABELS), isRequired: false },
+        ...(item.genre ? [{ name: 'genre', options: Object.keys(GENRE_LABELS), isRequired: false }] : []),
         { name: 'skip', isRequired: false }
       ]
     }))
@@ -88,4 +114,4 @@ function filterByGenre(metas, label) {
   });
 }
 
-module.exports = { BROWSE_CATALOGS, GENRE_LABELS, manifestCatalogs, genreOf, filterByGenre };
+module.exports = { BROWSE_CATALOGS, ROW_GROUPS, GENRE_LABELS, manifestCatalogs, genreOf, filterByGenre };

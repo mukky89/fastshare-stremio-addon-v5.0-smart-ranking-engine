@@ -47,10 +47,10 @@ function webStream(overrides = {}) {
 }
 
 test('parsePrefs falls back to safe defaults for old config tokens', () => {
-  assert.deepEqual(parsePrefs({}), { cardStyle: 'compact', lang: 'all', maxQuality: 'any', maxSizeGB: 0, dedupe: true });
+  assert.deepEqual(parsePrefs({}), { cardStyle: 'compact', lang: 'all', maxQuality: 'any', maxSizeGB: 0, dedupe: true, hideRows: [] });
   assert.deepEqual(
     parsePrefs({ cardStyle: 'nuvio', lang: 'dub', maxQuality: '1080p', maxSizeGB: '5', dedupe: '0' }),
-    { cardStyle: 'nuvio', lang: 'dub', maxQuality: '1080p', maxSizeGB: 5, dedupe: false }
+    { cardStyle: 'nuvio', lang: 'dub', maxQuality: '1080p', maxSizeGB: 5, dedupe: false, hideRows: [] }
   );
   assert.equal(parsePrefs({ lang: 'nonsense', maxQuality: '8K', maxSizeGB: '-3' }).lang, 'all');
   assert.equal(parsePrefs({ maxQuality: '8K' }).maxQuality, 'any');

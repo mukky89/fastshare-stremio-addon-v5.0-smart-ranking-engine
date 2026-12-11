@@ -7,7 +7,7 @@ const { prefsFromForm, credentialsFromForm, settingsFields } = require('../src/c
 test('form settings are stored as validated preferences', () => {
   assert.deepEqual(
     prefsFromForm({ cardStyle: 'nuvio', lang: 'czsk', maxQuality: '720p', maxSizeGB: '10', dedupe: '1' }),
-    { cardStyle: 'nuvio', lang: 'czsk', maxQuality: '720p', maxSizeGB: 10, dedupe: true }
+    { cardStyle: 'nuvio', lang: 'czsk', maxQuality: '720p', maxSizeGB: 10, dedupe: true, hideRows: [] }
   );
   // An unchecked checkbox is simply missing from the form body.
   assert.equal(prefsFromForm({}).dedupe, false);
@@ -37,4 +37,16 @@ test('settings fields preselect the saved preferences', () => {
   assert.match(html, /<option value="5" selected>/);
   assert.doesNotMatch(html, /name="dedupe" value="1" checked/);
   assert.match(settingsFields({ dedupe: true }), /name="dedupe" value="1" checked/);
+});
+
+test('unticked row groups are stored as hidden; an old form without row boxes hides nothing', () => {
+  assert.deepEqual(prefsFromForm({ rowsShown: '1', rows: ['popular', 'latest', 'dub'] }).hideRows,
+    ['xmas', 'local', '4k', 'genres', 'concerts']);
+  assert.deepEqual(prefsFromForm({ rowsShown: '1', rows: 'popular' }).hideRows,
+    ['latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
+  assert.deepEqual(prefsFromForm({}).hideRows, []);
+  const html = settingsFields({ hideRows: ['xmas'] });
+  assert.match(html, /name="rows" value="popular" checked/);
+  assert.match(html, /name="rows" value="xmas">/);
+  assert.match(html, /name="rowsShown" value="1"/);
 });

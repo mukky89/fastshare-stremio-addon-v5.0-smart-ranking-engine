@@ -23,6 +23,7 @@ module.exports = function composeRuntime() {
   const mergedCatalogRuntime = require('./provider-recent-merge')(superConcertRuntime);
   const qualityRuntime = require('./quality-engine')(mergedCatalogRuntime);
   const finalizedRuntime = require('./catalog-finalizer')(qualityRuntime);
-  const finalRuntime = require('./stream-presenter')(finalizedRuntime);
+  const curatedRuntime = require('./curated-catalogs')(finalizedRuntime);
+  const finalRuntime = require('./stream-presenter')(curatedRuntime);
   return finalRuntime;
 };

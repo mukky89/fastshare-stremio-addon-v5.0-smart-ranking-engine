@@ -7,6 +7,9 @@
 // "Audio neoverené" downgrade is respected. `_card` never leaves the server.
 
 const { bytesToHuman } = require('./utils');
+const { ROW_GROUPS } = require('./browse-catalogs');
+
+const ROW_GROUP_IDS = new Set(ROW_GROUPS.map(group => group.id));
 
 const ICONS = { FastShare: '⚡', Webshare: '🌐' };
 const LANGS = new Set(['all', 'czsk', 'dub']);
@@ -53,7 +56,8 @@ function parsePrefs(cfg = {}) {
     lang: LANGS.has(cfg.lang) ? cfg.lang : 'all',
     maxQuality: Object.prototype.hasOwnProperty.call(QUALITY_LIMITS, cfg.maxQuality) ? cfg.maxQuality : 'any',
     maxSizeGB: Number.isFinite(size) && size > 0 ? size : 0,
-    dedupe: !(cfg.dedupe === false || cfg.dedupe === '0' || cfg.dedupe === 0 || cfg.dedupe === 'off')
+    dedupe: !(cfg.dedupe === false || cfg.dedupe === '0' || cfg.dedupe === 0 || cfg.dedupe === 'off'),
+    hideRows: Array.isArray(cfg.hideRows) ? [...new Set(cfg.hideRows.filter(id => ROW_GROUP_IDS.has(id)))] : []
   };
 }
 

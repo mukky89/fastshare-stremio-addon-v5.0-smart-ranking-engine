@@ -3,6 +3,7 @@
 const { login: fastshareLogin } = require('./fastshare');
 const { login: webshareLogin } = require('./webshare');
 const { parsePrefs, decodeConfig } = require('./stream-presenter');
+const { ROW_GROUPS } = require('./browse-catalogs');
 
 function esc(value) {
   return String(value || '').replace(/[&<>"']/g, c => ({
@@ -11,9 +12,13 @@ function esc(value) {
 }
 
 // Viewer preferences from the configure form. A checkbox that is not ticked
-// is missing from the body, so dedupe is stored explicitly as true/false.
+// is missing from the body, so dedupe is stored explicitly as true/false and
+// board rows as the list of hidden groups (rowsShown marks a form that had the
+// row boxes; without it nothing is hidden, so new groups show up by default).
 function prefsFromForm(body = {}) {
-  return parsePrefs({ ...body, dedupe: body.dedupe === '1' || body.dedupe === 'on' });
+  const shown = body.rowsShown ? new Set([].concat(body.rows || [])) : null;
+  const hideRows = shown ? ROW_GROUPS.map(group => group.id).filter(id => !shown.has(id)) : [];
+  return parsePrefs({ ...body, dedupe: body.dedupe === '1' || body.dedupe === 'on', hideRows });
 }
 
 // A blank password keeps the saved one, as long as the username is the same,
@@ -63,7 +68,11 @@ function settingsFields(saved = {}) {
             [0, 'Bez obmedzenia'], [2, 'Do 2 GB'], [5, 'Do 5 GB'], [10, 'Do 10 GB'], [20, 'Do 20 GB']
           ])}
           <label class="check"><input type="checkbox" name="dedupe" value="1"${prefs.dedupe ? ' checked' : ''}> Rovnaký súbor na FastShare aj Webshare ukázať len raz</label>
-          <p class="hint">Ak filtrom nevyhovie žiadny zdroj, zobrazia sa všetky, aby zoznam nebol prázdny.</p>`;
+          <p class="hint">Ak filtrom nevyhovie žiadny zdroj, zobrazia sa všetky, aby zoznam nebol prázdny.</p>
+          <h2>Riadky na hlavnej stránke</h2>
+          <input type="hidden" name="rowsShown" value="1">
+          ${ROW_GROUPS.map(group => `<label class="check"><input type="checkbox" name="rows" value="${esc(group.id)}"${prefs.hideRows.includes(group.id) ? '' : ' checked'}> ${esc(group.label)}</label>`).join('\n          ')}
+          <p class="hint">Každý riadok ukazuje len tituly, ktoré sú naozaj na tvojom FastShare alebo Webshare. Po zmene addon v Stremiu nainštaluj znova.</p>`;
 }
 
 function installConfigurator(runtime) {
