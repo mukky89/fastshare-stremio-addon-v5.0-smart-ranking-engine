@@ -148,13 +148,21 @@ test('the Christmas row looks up the keyword id by name before discovering', asy
   assert.ok(calls.some(u => u.includes('sort_by=popularity.desc')));
 });
 
-test('genre and CZ/SK rows pass their discover filters', async () => {
+test('genre rows pass their genre to TMDB discover', async () => {
   const { calls, fetchJson } = fakeTmdb([]);
-  const load = loaderWith(fetchJson);
-  await load({ id: 'unified-genre-romance', type: 'movie' });
-  await load({ id: 'unified-local-series', type: 'series' });
+  await loaderWith(fetchJson)({ id: 'unified-genre-romance', type: 'movie' });
   assert.ok(calls.some(u => u.includes('/discover/movie') && u.includes('with_genres=10749')));
-  assert.ok(calls.some(u => u.includes('/discover/tv') && u.includes('with_origin_country=CZ%7CSK')));
+});
+
+test('CZ/SK rows take Czech and Slovak language originals (not foreign films shot in Prague), most popular first', async () => {
+  const { calls, fetchJson } = fakeTmdb([
+    [/\/discover\/movie.*with_original_language=cs.*page=1|\/discover\/movie.*page=1.*with_original_language=cs/, { results: [{ id: 1, popularity: 5 }, { id: 2, popularity: 30 }] }],
+    [/\/discover\/movie.*with_original_language=sk.*page=1|\/discover\/movie.*page=1.*with_original_language=sk/, { results: [{ id: 3, popularity: 10 }] }],
+    [/\/movie\/(\d+)\/external_ids/, u => ({ imdb_id: `tt${u.pathname.match(/movie\/(\d+)/)[1]}` })]
+  ]);
+  const items = await loaderWith(fetchJson)({ id: 'unified-local-movies', type: 'movie' });
+  assert.deepEqual(items.map(i => i.id), ['tt2', 'tt3', 'tt1']);
+  assert.equal(calls.some(u => u.includes('with_origin_country')), false);
 });
 
 test('the fairy tale row searches each title with its year and keeps the list order', async () => {

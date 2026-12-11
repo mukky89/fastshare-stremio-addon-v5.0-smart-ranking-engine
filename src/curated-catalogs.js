@@ -29,8 +29,10 @@ const CURATED_SOURCES = {
   'unified-popular-series': { kind: 'trending' },
   'unified-xmas-movies': { kind: 'keyword', keyword: 'christmas', params: { sort_by: 'popularity.desc', 'vote_count.gte': 100 } },
   'unified-xmas-czsk': { kind: 'titles', keepAll: true },
-  'unified-local-movies': discover({ with_origin_country: 'CZ|SK', sort_by: 'popularity.desc', 'vote_count.gte': 10 }),
-  'unified-local-series': discover({ with_origin_country: 'CZ|SK', sort_by: 'popularity.desc' }),
+  // Original language, not production country: many Hollywood films were shot
+  // in Prague and count as Czech productions.
+  'unified-local-movies': { kind: 'languages', languages: ['cs', 'sk'], params: { sort_by: 'popularity.desc', 'vote_count.gte': 10 } },
+  'unified-local-series': { kind: 'languages', languages: ['cs', 'sk'], params: { sort_by: 'popularity.desc' } },
   'unified-genre-action': discover({ with_genres: 28, sort_by: 'popularity.desc', 'vote_count.gte': 300 }),
   'unified-genre-comedy': discover({ with_genres: 35, sort_by: 'popularity.desc', 'vote_count.gte': 300 }),
   'unified-genre-romance': discover({ with_genres: 10749, sort_by: 'popularity.desc', 'vote_count.gte': 300 }),
@@ -205,6 +207,11 @@ function createCandidateLoader({ fetchJson, tmdbUrl, tmdbHeaders, now = Date.now
       return id ? pages(`/discover/${media}`, { ...source.params, with_keywords: id }, PAGES) : [];
     }
     if (source.kind === 'titles') return titleRows();
+    if (source.kind === 'languages') {
+      const lists = [];
+      for (const language of source.languages) lists.push(...await pages(`/discover/${media}`, { ...source.params, with_original_language: language }, PAGES));
+      return lists.sort((a, b) => Number(b?.popularity || 0) - Number(a?.popularity || 0));
+    }
     return [];
   }
 
