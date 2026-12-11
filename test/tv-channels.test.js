@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  ALL_TV_CHANNELS,
   TV_CHANNELS,
   TV_GROUPS,
   parseStvr,
@@ -16,15 +17,22 @@ const {
 } = require('../src/tv-channels');
 
 test('only channels that play from a Slovak connection are listed, each with a logo and group', () => {
-  assert.equal(TV_CHANNELS.length, 17);
-  const names = TV_CHANNELS.map(c => c.name);
+  assert.equal(ALL_TV_CHANNELS.length, 17);
+  const names = ALL_TV_CHANNELS.map(c => c.name);
   for (const name of ['JOJ', 'JOJ Plus', 'Markíza', 'Jednotka', 'TA3', 'Nova Cinema', 'CNN Prima NEWS']) assert.ok(names.includes(name), name);
   for (const name of ['Nova', 'Prima', 'ČT1']) assert.equal(names.includes(name), false, name);
-  for (const channel of TV_CHANNELS) {
+  for (const channel of ALL_TV_CHANNELS) {
     assert.match(channel.id, /^fstv:[a-z0-9_]+$/);
     assert.ok(TV_GROUPS.includes(channel.group), channel.group);
     assert.match(channel.logo, /^[a-z0-9]+\.png$/);
   }
+});
+
+test('Markíza channels that refuse a server outside Slovakia are hidden unless the addon runs in Slovakia', () => {
+  const visible = TV_CHANNELS.map(c => c.name);
+  assert.equal(TV_CHANNELS.length, 12);
+  for (const name of ['Markíza', 'Doma', 'Dajto', 'Markíza Krimi', 'TN Live']) assert.equal(visible.includes(name), false, name);
+  assert.ok(visible.includes('Markíza Klasik'));
 });
 
 test('STVR answers with the HLS source unless the broadcast is blocked', () => {
@@ -91,7 +99,7 @@ test('a channel that needs a Referer plays through the Stremio streaming server 
 
 test('the TV catalog lists every channel with its logo and filters by group', () => {
   const all = tvCatalog('https://addon.example');
-  assert.equal(all.length, 17);
+  assert.equal(all.length, 12);
   assert.equal(all[0].type, 'tv');
   assert.equal(all[0].poster, `https://addon.example/tv-logos/${TV_CHANNELS[0].logo}`);
   assert.equal(all[0].posterShape, 'landscape');

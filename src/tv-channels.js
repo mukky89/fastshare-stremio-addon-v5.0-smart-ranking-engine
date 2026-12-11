@@ -19,17 +19,17 @@ const LINK_TTL_MS = 5 * 60 * 1000;
 const TV_GROUPS = ['JOJ', 'Markíza', 'STVR', 'TA3', 'Nova', 'Prima'];
 
 const channel = (key, name, group, logo, source) => ({ id: `fstv:${key}`, key, name, group, logo, ...source });
-const TV_CHANNELS = [
+const ALL_TV_CHANNELS = [
   channel('joj', 'JOJ', 'JOJ', 'joj.png', { kind: 'joj', slug: 'joj' }),
   channel('joj_plus', 'JOJ Plus', 'JOJ', 'plus.png', { kind: 'joj', slug: 'plus' }),
   channel('joj_krimi', 'JOJ Krimi', 'JOJ', 'wau.png', { kind: 'joj', slug: 'wau' }),
   channel('joj_24', 'JOJ 24', 'JOJ', 'joj24.png', { kind: 'joj', slug: 'joj_news' }),
-  channel('markiza', 'Markíza', 'Markíza', 'markiza.png', { kind: 'cms', base: MARKIZA, slug: 'markiza-live', autoplay: 'any' }),
-  channel('markiza_doma', 'Doma', 'Markíza', 'doma.png', { kind: 'cms', base: MARKIZA, slug: 'doma-live', autoplay: 'any' }),
-  channel('markiza_dajto', 'Dajto', 'Markíza', 'dajto.png', { kind: 'cms', base: MARKIZA, slug: 'dajto-live', autoplay: 'any' }),
-  channel('markiza_krimi', 'Markíza Krimi', 'Markíza', 'krimi.png', { kind: 'cms', base: MARKIZA, slug: 'krimi-live', autoplay: 'any' }),
+  channel('markiza', 'Markíza', 'Markíza', 'markiza.png', { kind: 'cms', base: MARKIZA, slug: 'markiza-live', autoplay: 'any', skServerOnly: true }),
+  channel('markiza_doma', 'Doma', 'Markíza', 'doma.png', { kind: 'cms', base: MARKIZA, slug: 'doma-live', autoplay: 'any', skServerOnly: true }),
+  channel('markiza_dajto', 'Dajto', 'Markíza', 'dajto.png', { kind: 'cms', base: MARKIZA, slug: 'dajto-live', autoplay: 'any', skServerOnly: true }),
+  channel('markiza_krimi', 'Markíza Krimi', 'Markíza', 'krimi.png', { kind: 'cms', base: MARKIZA, slug: 'krimi-live', autoplay: 'any', skServerOnly: true }),
   channel('markiza_klasik', 'Markíza Klasik', 'Markíza', 'klasik.png', { kind: 'cms', base: MARKIZA, slug: 'klasik-live', autoplay: 'any' }),
-  channel('markiza_tn', 'TN Live', 'Markíza', 'markizatnlive.png', { kind: 'cms', base: MARKIZA, slug: 'BQeGg0uPHJP', autoplay: 'any' }),
+  channel('markiza_tn', 'TN Live', 'Markíza', 'markizatnlive.png', { kind: 'cms', base: MARKIZA, slug: 'BQeGg0uPHJP', autoplay: 'any', skServerOnly: true }),
   channel('stvr_1', 'Jednotka', 'STVR', 'stv1.png', { kind: 'stvr', number: 1 }),
   channel('stvr_2', 'Dvojka', 'STVR', 'stv2.png', { kind: 'stvr', number: 2 }),
   channel('stvr_24', 'STVR 24', 'STVR', 'spravy.png', { kind: 'stvr', number: 3 }),
@@ -38,6 +38,11 @@ const TV_CHANNELS = [
   channel('nova_cinema', 'Nova Cinema', 'Nova', 'novacinema.png', { kind: 'cms', base: NOVA, slug: 'nova-cinema-live', autoplay: '1', referer: NOVA }),
   channel('prima_news', 'CNN Prima NEWS', 'Prima', 'primanews.png', { kind: 'prima', product: 'id-p650443' })
 ];
+// Markíza's player refuses to hand out these channels to a server outside
+// Slovakia (the stream itself then plays fine for a Slovak viewer). The addon
+// runs in Amsterdam, so they are only listed when it runs on a Slovak
+// connection (TV_SK_SERVER=1). Markíza Klasik has no such check.
+const TV_CHANNELS = ALL_TV_CHANNELS.filter(item => !item.skServerOnly || process.env.TV_SK_SERVER === '1');
 const BY_ID = new Map(TV_CHANNELS.map(item => [item.id, item]));
 
 function httpUrl(value) {
@@ -255,6 +260,7 @@ function install(runtime) {
 
 module.exports = install;
 Object.assign(module.exports, {
+  ALL_TV_CHANNELS,
   TV_CHANNELS,
   TV_GROUPS,
   parseStvr,
