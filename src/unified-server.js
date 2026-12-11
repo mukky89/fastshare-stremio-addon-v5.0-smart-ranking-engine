@@ -140,6 +140,15 @@ async function buildWebshareStreams(req, debug = false) {
         bingeGroup: `webshare-${file.quality || 'auto'}-${file.audio?.key || 'any'}`,
         filename: file.name,
         videoSize: Number(file.size || 0) || undefined
+      },
+      // Structured data for stream-presenter; stripped before the response.
+      _card: {
+        provider: 'Webshare',
+        quality: file.quality || '',
+        size: Number(file.size || 0),
+        duration: '',
+        badges,
+        filename: file.name
       }
     };
   });

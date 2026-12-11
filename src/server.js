@@ -41,6 +41,7 @@ app.use(cors({ origin: '*', methods: ['GET', 'POST', 'OPTIONS'], allowedHeaders:
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 app.use('/badges', express.static(path.join(__dirname, '..', 'public', 'badges'), { maxAge: '30d' }));
+app.get('/logo.png', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'logo.png'), { maxAge: '7d' }));
 
 function b64urlEncode(obj) {
   return Buffer.from(JSON.stringify(obj), 'utf8').toString('base64url');
@@ -107,6 +108,15 @@ function streamObj(file, hash, recommended) {
       bingeGroup: `fastshare-${file.quality || 'auto'}-${file.audio.key}`,
       filename: file.name,
       videoSize: Number(file.size || 0) || undefined
+    },
+    // Structured data for stream-presenter; stripped before the response.
+    _card: {
+      provider: 'FastShare',
+      quality: file.quality || '',
+      size: Number(file.size || 0),
+      duration: file.durationText || '',
+      badges: badgeTags,
+      filename: file.name
     }
   };
 }

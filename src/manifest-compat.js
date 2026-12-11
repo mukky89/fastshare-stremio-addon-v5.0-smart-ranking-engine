@@ -20,13 +20,20 @@ function installManifestCompat(runtime) {
   ]);
   app._router.stack = app._router.stack.filter(layer => !layer.route || !paths.has(layer.route.path));
 
-  function manifest(configToken = null) {
+  function publicBaseUrl(req) {
+    const forwarded = String(req.get('x-forwarded-proto') || '').split(',')[0].trim();
+    const protocol = forwarded || req.protocol || 'https';
+    const host = String(req.get('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    return host ? `${protocol}://${host}` : '';
+  }
+
+  function manifest(configToken = null, baseUrl = '') {
     return {
       id: 'community.fastshare.webshare.unified',
       version: VERSION,
       name: 'FastShare + Webshare',
-      description: 'Unified FastShare/Webshare addon with consistent catalog ordering, strict final CZ/SK dubbing verification, People filmography bridge support, and no-store catalog responses.',
-      logo: 'https://www.stremio.com/website/stremio-logo-small.png',
+      description: 'Filmy a seriály z ⚡ FastShare a 🌐 Webshare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.',
+      logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
       resources: ['catalog', 'meta', 'stream'],
       types: ['movie', 'series'],
       catalogs: CATALOGS
@@ -56,12 +63,12 @@ function installManifestCompat(runtime) {
 
   app.get('/manifest.json', (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json(manifest(null));
+    res.json(manifest(null, publicBaseUrl(req)));
   });
 
   app.get('/:config/manifest.json', (req, res) => {
     res.set('Cache-Control', 'private, no-store');
-    res.json(manifest(req.params.config));
+    res.json(manifest(req.params.config, publicBaseUrl(req)));
   });
 
   async function sendMeta(req, res) {
