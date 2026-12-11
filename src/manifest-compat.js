@@ -37,12 +37,12 @@ function installManifestCompat(runtime) {
       description: 'Filmy a seriály z ⚡ FastShare a 🌐 Webshare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.',
       logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
       resources: ['catalog', 'meta', 'stream'],
-      types: ['movie', 'series'],
+      types: ['movie', 'series', 'tv'],
       catalogs: manifestCatalogs(
         CATALOGS.filter(item => VISIBLE_CATALOGS.has(item.id)),
         { tmdb: Boolean(TMDB_API_KEY || TMDB_READ_ACCESS_TOKEN), hideRows: configToken ? parsePrefs(decodeConfig(configToken)).hideRows : [] }
       ),
-      idPrefixes: ['tt', 'concert', 'person-credit:'],
+      idPrefixes: ['tt', 'concert', 'person-credit:', 'fstv:'],
       behaviorHints: {
         configurable: true,
         configurationRequired: !configToken

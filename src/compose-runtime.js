@@ -24,6 +24,7 @@ module.exports = function composeRuntime() {
   const qualityRuntime = require('./quality-engine')(mergedCatalogRuntime);
   const finalizedRuntime = require('./catalog-finalizer')(qualityRuntime);
   const curatedRuntime = require('./curated-catalogs')(finalizedRuntime);
-  const finalRuntime = require('./stream-presenter')(curatedRuntime);
+  const presentedRuntime = require('./stream-presenter')(curatedRuntime);
+  const finalRuntime = require('./tv-channels')(presentedRuntime);
   return finalRuntime;
 };

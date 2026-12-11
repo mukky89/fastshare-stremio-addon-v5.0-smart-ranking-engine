@@ -18,12 +18,13 @@ const SEARCH = [
 
 test('browse catalogs are only advertised when TMDB matching is available', () => {
   const without = manifestCatalogs(SEARCH, { tmdb: false });
-  assert.deepEqual(without.map(c => c.id), ['unified-search-movies', 'unified-search-series']);
-  assert.equal(without[0].extra.find(e => e.name === 'search').isRequired, true);
+  assert.deepEqual(without.map(c => c.id), ['unified-tv', 'unified-search-movies', 'unified-search-series'], 'TV needs no TMDB');
+  assert.equal(without[1].extra.find(e => e.name === 'search').isRequired, true);
 
   const withTmdb = manifestCatalogs(SEARCH, { tmdb: true });
   assert.deepEqual(withTmdb.map(c => c.id), [
     'unified-popular-movies', 'unified-popular-series',
+    'unified-tv',
     'unified-latest-movies', 'unified-latest-series',
     'unified-xmas-movies', 'unified-xmas-czsk',
     'unified-czsk-movies', 'unified-czsk-series',
@@ -43,7 +44,7 @@ test('row groups switched off in the settings are left out of the manifest', () 
   assert.equal(ids.some(id => id.startsWith('unified-genre-')), false);
   assert.ok(ids.includes('unified-popular-movies'));
   assert.ok(ids.includes('unified-search-movies'), 'search is never hidden');
-  assert.deepEqual(ROW_GROUPS.map(g => g.id), ['popular', 'latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
+  assert.deepEqual(ROW_GROUPS.map(g => g.id), ['popular', 'tv', 'latest', 'xmas', 'dub', 'local', '4k', 'genres', 'concerts']);
 });
 
 test('genre rows and concerts get no genre filter, broad rows do', () => {
@@ -55,6 +56,8 @@ test('genre rows and concerts get no genre filter, broad rows do', () => {
   assert.equal(hasGenre('unified-concerts'), false);
   assert.equal(hasGenre('unified-xmas-czsk'), false);
   assert.equal(byId['unified-genre-romance'].name, '❤️ Romantické filmy');
+  assert.deepEqual(byId['unified-tv'].extra.find(e => e.name === 'genre').options, ['JOJ', 'Markíza', 'STVR', 'TA3', 'Nova', 'Prima']);
+  assert.equal(byId['unified-tv'].type, 'tv');
 });
 
 test('browse catalogs show on the board with an optional Slovak genre filter', () => {
@@ -65,7 +68,7 @@ test('browse catalogs show on the board with an optional Slovak genre filter', (
   assert.ok(genre.options.includes('Akčný'));
   assert.equal(latest.extra.some(e => e.name === 'search'), false);
   assert.equal(latest.extra.find(e => e.name === 'skip').isRequired, false);
-  assert.equal(BROWSE_CATALOGS.length, 18);
+  assert.equal(BROWSE_CATALOGS.length, 19);
 });
 
 test('genreOf reads the genre from the Stremio extra path segment', () => {
