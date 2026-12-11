@@ -1,7 +1,8 @@
 'use strict';
 
 const { CATALOGS, preferredLocalizedTitle } = require('./catalogs');
-const { VERSION } = require('./config');
+const { VERSION, TMDB_API_KEY, TMDB_READ_ACCESS_TOKEN } = require('./config');
+const { manifestCatalogs } = require('./browse-catalogs');
 require('./catalog-profile');
 
 const VISIBLE_CATALOGS = new Set([
@@ -36,17 +37,10 @@ function installManifestCompat(runtime) {
       logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
       resources: ['catalog', 'meta', 'stream'],
       types: ['movie', 'series'],
-      catalogs: CATALOGS
-        .filter(item => VISIBLE_CATALOGS.has(item.id))
-        .map(item => ({
-          id: item.id,
-          type: item.type,
-          name: item.name,
-          extra: [
-            { name: 'search', isRequired: true },
-            { name: 'skip', isRequired: false }
-          ]
-        })),
+      catalogs: manifestCatalogs(
+        CATALOGS.filter(item => VISIBLE_CATALOGS.has(item.id)),
+        { tmdb: Boolean(TMDB_API_KEY || TMDB_READ_ACCESS_TOKEN) }
+      ),
       idPrefixes: ['tt', 'concert', 'person-credit:'],
       behaviorHints: {
         configurable: true,

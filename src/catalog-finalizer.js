@@ -9,6 +9,12 @@ const { getMeta } = require('./metadata');
 const { mapWithConcurrency, normalize } = require('./utils');
 const { login: fastshareLogin, searchFastshare } = require('./fastshare');
 const { login: webshareLogin, searchWebshare } = require('./webshare');
+const { genreOf, filterByGenre } = require('./browse-catalogs');
+
+// nativeOriginals runs the full stream pipeline (several FastShare and
+// Webshare searches) for every candidate title. Upstream checks up to 90 per
+// catalog load, which hammers the viewer's accounts, so it is opt-in here.
+const NATIVE_ORIGINALS_LIMIT = Math.max(0, Math.min(90, Number(process.env.NATIVE_ORIGINALS_LIMIT || 0)));
 
 const DUB_IDS = new Set(['unified-czsk-movies', 'unified-czsk-series']);
 const LATEST_IDS = new Set(['unified-latest-movies', 'unified-latest-series']);
@@ -209,13 +215,14 @@ async function nativeOriginals(runtime, req) {
   const key = `native-v7:${accountKey(runtime, req)}:${type}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < CACHE_TTL) return hit.value;
+  if (!NATIVE_ORIGINALS_LIMIT) return [];
 
   let bases = [];
   try { bases = await tmdbLocalCandidates(type, 0); } catch { bases = []; }
   // The dubbed "new releases" catalogs use the same two-year discovery
   // horizon as the main TMDB candidate pool. Native-locale metadata alone is
   // not dubbing evidence and is filtered out by strongDubMeta below.
-  const recent = bases.filter(base => yearOf(base) >= new Date().getFullYear() - 2).slice(0, 90);
+  const recent = bases.filter(base => yearOf(base) >= new Date().getFullYear() - 2).slice(0, NATIVE_ORIGINALS_LIMIT);
 
   const rows = await mapWithConcurrency(recent, 5, async base => {
     try {
@@ -348,7 +355,9 @@ async function buildFinal(runtime, req) {
       return finalizePage(eligible, { mode, skip: 0, limit: Infinity });
     });
     const skip = skipOf(req.params.extra);
-    return { metas: snapshot.slice(skip, skip + 100), _debug: { snapshotCount: snapshot.length, skip, requestedMatched: snapshot.filter(m => m._requestedCatalog).map(m => m.id) } };
+    const genre = genreOf(req.params.extra);
+    const list = genre ? filterByGenre(snapshot, genre) : snapshot;
+    return { metas: list.slice(skip, skip + 100), _debug: { snapshotCount: snapshot.length, genre: genre || null, genreCount: list.length, skip, requestedMatched: snapshot.filter(m => m._requestedCatalog).map(m => m.id) } };
   }
 
   if (CONCERT_IDS.has(id)) {
