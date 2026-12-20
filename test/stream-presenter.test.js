@@ -66,28 +66,50 @@ test('formatLanguage turns audio labels into flags and hides unknown audio', () 
   assert.equal(formatLanguage('Audio neoverené'), '❔ jazyk neoverený');
 });
 
-test('compact cards lead with provider icon and quality, without repeated tokens', () => {
-  const [top, second] = presentStreams([fastStream(), webStream()], parsePrefs({}));
-  assert.equal(top.name, '⚡ FastShare · 4K');
-  assert.equal(second.name, '🌐 Webshare · 1080p');
-  const lines = top.title.split('\n');
-  assert.deepEqual(lines, [
-    '⭐ Odporúčané • 🇨🇿 Dabing',
-    'WEB-DL • DV • HEVC • Atmos • 5.1 • 7.3 GB • 42:09',
+const HOBIT = { title: 'Hobit: Šmakova dračí poušť', year: '2013' };
+
+test('cards read like Stream Cinema: title, year and length, video, size, audio, file', () => {
+  const [top, second] = presentStreams([fastStream(), webStream()], parsePrefs({}), HOBIT);
+  assert.equal(top.name, '⚡ FastShare ⭐');
+  assert.deepEqual(top.title.split('\n'), [
+    '📖 Hobit: Šmakova dračí poušť',
+    '📅 2013 ⏱ 42:09',
+    '📺 4K DV HEVC WEB-DL',
+    '💾 7.3 GB',
+    '🔊 CZ · Atmos 5.1',
     '📄 Nocturne.S01E08.2160p.WEB-DL.DV.HEVC.Atmos.5.1.CZ.Dabing.mkv'
   ]);
+  assert.equal(second.name, '🌐 Webshare');
   assert.deepEqual(second.title.split('\n'), [
-    '🇬🇧 EN',
-    'WEB-DL • HEVC • 1.9 GB',
+    '📖 Hobit: Šmakova dračí poušť',
+    '📅 2013',
+    '📺 1080p HEVC WEB-DL',
+    '💾 1.9 GB',
+    '🔊 EN',
     '📄 Nocturne.S01E08.1080p.WEB-DL.H265.ENG.mkv'
   ]);
   assert.equal('_card' in top, false);
   assert.equal(top.url, 'https://addon.example/play/token/file.mkv');
 });
 
-test('compact cards drop the language line when audio is unknown', () => {
-  const [card] = presentStreams([webStream({ lang: 'Audio neznáme' })], parsePrefs({ dedupe: '0' }));
-  assert.equal(card.title.split('\n')[0], '⭐ Odporúčané');
+test('an episode adds SxxEyy to the title line', () => {
+  const [card] = presentStreams([fastStream()], parsePrefs({}), { title: 'Nocturne', year: '2025', episode: 'S01E08' });
+  assert.equal(card.title.split('\n')[0], '📖 Nocturne · S01E08');
+});
+
+test('without title data the card starts with the length and keeps the rest', () => {
+  const [card] = presentStreams([fastStream()], parsePrefs({}));
+  assert.deepEqual(card.title.split('\n').slice(0, 2), ['⏱ 42:09', '📺 4K DV HEVC WEB-DL']);
+});
+
+test('the audio line lists languages and subtitles, marks unverified audio and is dropped when nothing is known', () => {
+  const opts = parsePrefs({ dedupe: '0' });
+  const line = (lang, card = {}) => presentStreams([webStream({ lang, card })], opts, HOBIT)[0].title.split('\n').find(l => l.startsWith('🔊'));
+  assert.equal(line('EN Audio • CZ titulky'), '🔊 EN, CZ titulky');
+  assert.equal(line('CZ/SK Dabing'), '🔊 CZ, SK');
+  assert.equal(line('Audio neoverené'), '🔊 ❔ neoverené');
+  assert.equal(line('Audio neznáme'), undefined);
+  assert.equal(line('Audio neznáme', { badges: ['1080p', 'TrueHD', '7.1'] }), '🔊 TrueHD 7.1');
 });
 
 test('nuvio style keeps the machine-readable titles and only strips private data', () => {
@@ -132,8 +154,8 @@ test('the same file on FastShare and Webshare is shown once and says it is on bo
 
   const merged = presentStreams([fast, web, other], parsePrefs({}));
   assert.equal(merged.length, 2);
-  assert.equal(merged[0].name, '⚡ FastShare · 1080p');
-  assert.match(merged[0].title.split('\n')[0], /aj na 🌐 Webshare$/);
+  assert.equal(merged[0].name, '⚡ FastShare ⭐');
+  assert.ok(merged[0].title.split('\n').includes('💾 4.0 GB · aj na 🌐 Webshare'), merged[0].title);
 
   const kept = presentStreams([fast, web, other], parsePrefs({ dedupe: '0' }));
   assert.equal(kept.length, 3);

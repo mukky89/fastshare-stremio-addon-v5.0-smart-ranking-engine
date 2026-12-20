@@ -9,6 +9,7 @@
 const { bytesToHuman } = require('./utils');
 const { ROW_GROUPS } = require('./browse-catalogs');
 const { addonPart } = require('./feature-flags');
+const { preferredLocalizedTitle } = require('./catalogs');
 
 const ROW_GROUP_IDS = new Set(ROW_GROUPS.map(group => group.id));
 
@@ -126,19 +127,54 @@ function mergeDuplicates(streams) {
   return kept;
 }
 
-function compactCard(stream, isTop) {
+// Card lines follow Stream Cinema's layout. Badges are sorted into the video
+// line (picture, codec, source) and the audio line (format, channels).
+const VIDEO_ORDER = ['IMAX Enhanced', 'IMAX', 'DV', 'HDR10+', 'HDR10', 'HDR', '10bit', '3D', 'AV1', 'HEVC', 'AVC', 'REMUX', 'BluRay', 'WEB-DL', 'HDTV'];
+const AUDIO_FORMATS = new Set(['Atmos', 'TrueHD', 'DTS:X', 'DTS-HD MA', 'DTS-HD', 'DTS', 'DD+', 'DD', 'AAC']);
+const AUDIO_LANGS = new Map([
+  ['CZ/SK Dabing', ['CZ', 'SK']],
+  ['CZ Dabing', ['CZ']],
+  ['SK Dabing', ['SK']],
+  ['CZ/EN Audio', ['CZ', 'EN']],
+  ['SK/EN Audio', ['SK', 'EN']],
+  ['CZ Audio', ['CZ']],
+  ['SK Audio', ['SK']],
+  ['EN Audio', ['EN']],
+  ['Multi Audio', ['Multi']],
+  ['Dabing – jazyk neznámy', ['dabing']],
+  ['CZ titulky', ['CZ titulky']],
+  ['SK titulky', ['SK titulky']],
+  ['Audio neoverené', ['❔ neoverené']],
+  ['Audio neznáme', []]
+]);
+
+function audioLine(stream, badges) {
+  const langs = [...new Set(languageParts(stream).flatMap(part => AUDIO_LANGS.get(part) || [part]))];
+  const formats = badges.filter(tag => AUDIO_FORMATS.has(tag) || /^[2-8]\.[01]$/.test(tag));
+  const text = [langs.join(', '), formats.join(' ')].filter(Boolean).join(' · ');
+  return text ? `🔊 ${text}` : '';
+}
+
+function compactCard(stream, isTop, info = {}) {
   const card = stream._card;
   const icon = ICONS[card.provider] || '▶';
-  const lang = formatLanguage(languageParts(stream).join(' • '));
+  const badges = card.badges || [];
+  const video = [card.quality, ...VIDEO_ORDER.filter(tag => badges.includes(tag))].filter(Boolean).join(' ');
   const alsoOn = (stream._alsoOn || []).map(p => `aj na ${ICONS[p] || ''} ${p}`.replace(/\s+/g, ' '));
-  const first = [isTop ? '⭐ Odporúčané' : '', lang, ...alsoOn].filter(Boolean).join(' • ');
-  const tech = (card.badges || []).filter(tag => !HIDDEN_BADGES.has(tag));
-  const second = [...tech, bytesToHuman(card.size), card.duration].filter(Boolean).join(' • ');
-  const lines = [first, second, card.filename ? `📄 ${card.filename}` : ''].filter(Boolean);
+  const size = [bytesToHuman(card.size), ...alsoOn].filter(Boolean).join(' · ');
+  const when = [info.year ? `📅 ${info.year}` : '', card.duration ? `⏱ ${card.duration}` : ''].filter(Boolean).join(' ');
+  const lines = [
+    info.title ? `📖 ${[info.title, info.episode].filter(Boolean).join(' · ')}` : '',
+    when,
+    video ? `📺 ${video}` : '',
+    size ? `💾 ${size}` : '',
+    audioLine(stream, badges),
+    card.filename ? `📄 ${card.filename}` : ''
+  ];
   return {
     ...stream,
-    name: `${icon} ${card.provider}${card.quality ? ` · ${card.quality}` : ''}`,
-    title: lines.join('\n')
+    name: `${icon} ${card.provider}${isTop ? ' ⭐' : ''}`,
+    title: lines.filter(Boolean).join('\n')
   };
 }
 
@@ -146,13 +182,13 @@ function strip({ _card, _alsoOn, ...stream }) {
   return stream;
 }
 
-function presentStreams(streams, prefs) {
+function presentStreams(streams, prefs, info = {}) {
   const input = (streams || []).map(stream => ({ ...stream }));
   const filtered = input.filter(stream => passesFilters(stream, prefs));
   const visible = filtered.length ? filtered : input;
   const unique = prefs.dedupe ? mergeDuplicates(visible) : visible;
   if (prefs.cardStyle === 'nuvio') return unique.map(strip);
-  return unique.map((stream, index) => strip(stream._card ? compactCard(stream, index === 0) : stream));
+  return unique.map((stream, index) => strip(stream._card ? compactCard(stream, index === 0, info) : stream));
 }
 
 function installStreamPresenter(runtime) {
@@ -160,6 +196,23 @@ function installStreamPresenter(runtime) {
   if (!app?._router?.stack || typeof runtime.buildQualityResponse !== 'function') return runtime;
   const paths = new Set(['/stream/:type/:id.json', '/:config/stream/:type/:id.json']);
   app._router.stack = app._router.stack.filter(layer => !layer.route || !paths.has(layer.route.path));
+
+  // Title, year and episode for the 📖 and 📅 lines; the metadata is already
+  // cached by the stream search, and cards simply skip these lines without it.
+  async function cardInfo(type, id) {
+    try {
+      const meta = await runtime.getMeta(type, id);
+      const title = preferredLocalizedTitle(meta, meta?.title);
+      const pad = n => String(n).padStart(2, '0');
+      return {
+        title: title && title !== meta?.imdbId ? title : '',
+        year: meta?.year || '',
+        episode: meta?.season && meta?.episode ? `S${pad(meta.season)}E${pad(meta.episode)}` : ''
+      };
+    } catch {
+      return {};
+    }
+  }
 
   async function send(req, res) {
     if (req.params.config) res.set('Cache-Control', 'private, max-age=60');
@@ -169,7 +222,9 @@ function installStreamPresenter(runtime) {
     try {
       const result = await runtime.buildQualityResponse(req);
       const prefs = parsePrefs(decodeConfig(req.params.config));
-      res.json({ ...result, streams: presentStreams(result?.streams, prefs) });
+      const carded = prefs.cardStyle !== 'nuvio' && (result?.streams || []).some(stream => stream._card);
+      const info = carded && typeof runtime.getMeta === 'function' ? await cardInfo(req.params.type, req.params.id) : {};
+      res.json({ ...result, streams: presentStreams(result?.streams, prefs, info) });
     } catch (error) {
       res.json({ streams: [], error: String(error?.message || error) });
     }

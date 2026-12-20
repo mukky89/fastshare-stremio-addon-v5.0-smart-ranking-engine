@@ -68,7 +68,7 @@ function settingsFields(saved = {}) {
           <h2>Zobrazenie a filtre</h2>
           <label>Vzhľad zdrojov</label>
           ${select('cardStyle', prefs.cardStyle, [
-            ['compact', 'Prehľadný – ikonka, kvalita, jazyk (Stremio)'],
+            ['compact', 'Prehľadný – ako Stream Cinema (Stremio)'],
             ['nuvio', 'Pôvodný – značky pre Nuvio badges']
           ])}
           <label>Jazyk</label>
