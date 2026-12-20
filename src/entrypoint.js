@@ -122,6 +122,7 @@ function guardedRankFiles(files, meta, type) {
 ranking.rankFiles = guardedRankFiles;
 
 const finalRuntime = require('./compose-runtime')();
+const { webshareEnabled } = require('./feature-flags');
 
 finalRuntime.app.get('/deploy-info', (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -129,7 +130,7 @@ finalRuntime.app.get('/deploy-info', (req, res) => {
     ok: true,
     version: VERSION,
     entrypoint: 'src/entrypoint.js',
-    runtime: `FastShare+Webshare unified v${VERSION.replaceAll('.', '')}`,
+    runtime: `${webshareEnabled() ? 'FastShare+Webshare' : 'FastShare'} unified v${VERSION.replaceAll('.', '')}`,
     configurator: 'server-side',
     manifestCompat: true,
     strictDubCatalogs: true,
@@ -146,7 +147,7 @@ finalRuntime.app.get('/deploy-info', (req, res) => {
     providerTimeoutFallback: true,
     providerResponseTimeoutMs: Number(process.env.PROVIDER_RESPONSE_TIMEOUT_MS || 5500),
     providerNativeRecentCatalogs: true,
-    providerNativeRecentSources: 'webshare-recent+fastshare-fallback',
+    providerNativeRecentSources: webshareEnabled() ? 'webshare-recent+fastshare-fallback' : 'fastshare-fallback',
     providerRecentMergedWithFallback: true,
     catalogFinalizer: true,
     catalogFinalizerMode: 'evidence-preserving+total-order+snapshot-pagination',
@@ -160,7 +161,7 @@ finalRuntime.app.get('/deploy-info', (req, res) => {
     concertNewSort: 'release-date-desc',
     catalogDiagnostics: true,
     catalogOrderTopDiagnostics: true,
-    webshareRecentSort: true,
+    ...(webshareEnabled() ? { webshareRecentSort: true } : {}),
     diagnosticTitleRoute: true,
     repairQueue: true,
     providerNativeConcertCatalog: true,
@@ -183,7 +184,7 @@ finalRuntime.app.get('/deploy-info', (req, res) => {
 
 function start() {
   return finalRuntime.app.listen(PORT, () => {
-    console.log(`FastShare + Webshare Stremio addon v${VERSION} on ${PORT}`);
+    console.log(`${webshareEnabled() ? 'FastShare + Webshare' : 'FastShare'} Stremio addon v${VERSION} on ${PORT}`);
   });
 }
 

@@ -189,3 +189,13 @@ test('the sources install link drops old Webshare logins while Webshare is off',
     assert.equal(cfg.part, 'sources');
     assert.equal('webshareUsername' in cfg || 'websharePassword' in cfg, false);
   })));
+
+test('the sources install box also gives the address to copy into other apps', () =>
+  withSplit('on', () => withServer(async base => {
+    const html = await page(base, `/${ROWS}/configure`);
+    const link = html.match(/href="stremio:\/\/([^"]+)"/);
+    const copy = html.match(/<textarea readonly[^>]*>([^<]+)<\/textarea>/);
+    assert.ok(link && copy);
+    assert.equal(copy[1], `http://${link[1]}`);
+    assert.equal(decode(copy[1].split('/').at(-2)).part, 'sources');
+  })));

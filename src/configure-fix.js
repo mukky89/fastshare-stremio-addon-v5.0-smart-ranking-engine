@@ -150,6 +150,8 @@ function installConfigurator(runtime) {
         <h2>⚡ FastShare zdroje</h2>
         <p>Zdroje k filmom a seriálom dáva samostatný addon. Stremio ho zaradí za doplnky nainštalované pred ním, napríklad za Stream Cinema. Tento addon si nechá riadky na hlavnej stránke a TV.</p>
         <a href="${esc(`stremio://${url.replace(/^https?:\/\//, '')}`)}">Nainštalovať ⚡ FastShare zdroje</a>
+        <p class="hint">Ak tlačidlo nefunguje (napríklad Stremio Web alebo Nuvio), skopíruj túto adresu a vlož ju do vyhľadávania doplnkov:</p>
+        <textarea readonly onclick="this.select()">${esc(url)}</textarea>
       </div>`;
   }
 

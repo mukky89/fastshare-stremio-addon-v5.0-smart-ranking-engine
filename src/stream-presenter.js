@@ -19,33 +19,8 @@ const LANGS = new Set(['all', 'czsk', 'dub']);
 const QUALITY_LIMITS = { any: Infinity, '1080p': 3, '720p': 2 };
 const GB = 1024 ** 3;
 
-const LANGUAGE_LABELS = new Map([
-  ['CZ/SK Dabing', '🇨🇿🇸🇰 Dabing'],
-  ['CZ Dabing', '🇨🇿 Dabing'],
-  ['SK Dabing', '🇸🇰 Dabing'],
-  ['CZ/EN Audio', '🇨🇿🇬🇧 Audio'],
-  ['SK/EN Audio', '🇸🇰🇬🇧 Audio'],
-  ['CZ Audio', '🇨🇿 Audio'],
-  ['SK Audio', '🇸🇰 Audio'],
-  ['EN Audio', '🇬🇧 EN'],
-  ['Multi Audio', '🌐 Multi'],
-  ['Dabing – jazyk neznámy', 'Dabing (jazyk neznámy)'],
-  ['CZ titulky', '🇨🇿 titulky'],
-  ['SK titulky', '🇸🇰 titulky'],
-  ['Audio neoverené', '❔ jazyk neoverený'],
-  ['Audio neznáme', '']
-]);
 const CZSK_AUDIO = new Set(['CZ/SK Dabing', 'CZ Dabing', 'SK Dabing', 'CZ/EN Audio', 'SK/EN Audio', 'CZ Audio', 'SK Audio']);
 const CZSK_SUBS = new Set(['CZ titulky', 'SK titulky']);
-
-// Badges that the compact card already shows elsewhere (quality in the name,
-// language on line 1, container in the file name) or that only exist as
-// machine-readable tokens for Nuvio badge filters.
-const HIDDEN_BADGES = new Set([
-  '2160p', '1080p', '720p', '480p',
-  '🇨🇿 CZ', 'CZ AUDIO', '🇸🇰 SK', 'SK AUDIO', '🇬🇧 EN', 'EN AUDIO', '🌐 MULTI', 'MULTI AUDIO',
-  'DABING', 'CZ SUBS', 'SK SUBS', 'MKV', 'MP4'
-]);
 
 function decodeConfig(token) {
   try { return JSON.parse(Buffer.from(String(token || ''), 'base64url').toString('utf8')) || {}; }
@@ -68,15 +43,6 @@ function languageParts(stream) {
   const lines = String(stream?.title || '').split('\n');
   const raw = lines.length >= 4 ? lines[lines.length - 1] : '';
   return raw.split('•').map(part => part.trim()).filter(Boolean);
-}
-
-function formatLanguage(text) {
-  const out = [];
-  for (const part of String(text || '').split('•').map(p => p.trim()).filter(Boolean)) {
-    const label = LANGUAGE_LABELS.has(part) ? LANGUAGE_LABELS.get(part) : part;
-    if (label && !out.includes(label)) out.push(label);
-  }
-  return out.join(' • ');
 }
 
 function qualityRank(quality) {
@@ -130,7 +96,7 @@ function mergeDuplicates(streams) {
 
 // Card lines follow Stream Cinema's layout. Badges are sorted into the video
 // line (picture, codec, source) and the audio line (format, channels).
-const VIDEO_ORDER = ['IMAX Enhanced', 'IMAX', 'DV', 'HDR10+', 'HDR10', 'HDR', '10bit', '3D', 'AV1', 'HEVC', 'AVC', 'REMUX', 'BluRay', 'WEB-DL', 'HDTV'];
+const VIDEO_ORDER = ['IMAX Enhanced', 'IMAX', 'DV', 'HDR10+', 'HDR10', 'HDR', 'HYBRID', '10bit', 'AV1', 'HEVC', 'AVC', 'REMUX', 'BluRay', 'WEB-DL', 'HDTV'];
 const AUDIO_FORMATS = new Set(['Atmos', 'TrueHD', 'DTS:X', 'DTS-HD MA', 'DTS-HD', 'DTS', 'DD+', 'DD', 'AAC']);
 const AUDIO_LANGS = new Map([
   ['CZ/SK Dabing', ['CZ', 'SK']],
@@ -180,22 +146,27 @@ function compactCard(stream, isTop, info = {}) {
 }
 
 // Title, year and episode for the 📖 and 📅 lines. Concert ids carry their
-// title; for films and series the metadata is already cached by the stream
-// search, and cards simply skip these lines without it.
-async function cardInfoFor(getMeta, type, id) {
+// title; for films and series the metadata is usually cached by the stream
+// search. Cards skip these lines when it fails or takes longer than timeoutMs.
+const CARD_INFO_TIMEOUT_MS = 1500;
+async function cardInfoFor(getMeta, type, id, timeoutMs = CARD_INFO_TIMEOUT_MS) {
   const concert = decodeConcertId(id);
   if (concert) return { title: concert, year: '', episode: '' };
+  let timer;
   try {
-    const meta = await getMeta(type, id);
+    const late = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error('metadata timeout')), timeoutMs); });
+    const meta = await Promise.race([getMeta(type, id), late]);
     const title = preferredLocalizedTitle(meta, meta?.title);
     const pad = n => String(n).padStart(2, '0');
     return {
       title: title && title !== meta?.imdbId ? title : '',
       year: meta?.year || '',
-      episode: meta?.season && meta?.episode ? `S${pad(meta.season)}E${pad(meta.episode)}` : ''
+      episode: Number.isInteger(meta?.season) && meta?.episode ? `S${pad(meta.season)}E${pad(meta.episode)}` : ''
     };
   } catch {
     return {};
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -247,7 +218,6 @@ function installStreamPresenter(runtime) {
 
 module.exports = installStreamPresenter;
 module.exports.parsePrefs = parsePrefs;
-module.exports.formatLanguage = formatLanguage;
 module.exports.presentStreams = presentStreams;
 module.exports.decodeConfig = decodeConfig;
 module.exports.cardInfoFor = cardInfoFor;

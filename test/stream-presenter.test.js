@@ -4,8 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   parsePrefs,
-  formatLanguage,
-  presentStreams
+  presentStreams,
+  cardInfoFor
 } = require('../src/stream-presenter');
 
 function fastStream(overrides = {}) {
@@ -55,15 +55,6 @@ test('parsePrefs falls back to safe defaults for old config tokens', () => {
   assert.equal(parsePrefs({ lang: 'nonsense', maxQuality: '8K', maxSizeGB: '-3' }).lang, 'all');
   assert.equal(parsePrefs({ maxQuality: '8K' }).maxQuality, 'any');
   assert.equal(parsePrefs({ maxSizeGB: '-3' }).maxSizeGB, 0);
-});
-
-test('formatLanguage turns audio labels into flags and hides unknown audio', () => {
-  assert.equal(formatLanguage('CZ Dabing'), '🇨🇿 Dabing');
-  assert.equal(formatLanguage('CZ/SK Dabing • CZ titulky'), '🇨🇿🇸🇰 Dabing • 🇨🇿 titulky');
-  assert.equal(formatLanguage('SK titulky'), '🇸🇰 titulky');
-  assert.equal(formatLanguage('EN Audio'), '🇬🇧 EN');
-  assert.equal(formatLanguage('Audio neznáme'), '');
-  assert.equal(formatLanguage('Audio neoverené'), '❔ jazyk neoverený');
 });
 
 const HOBIT = { title: 'Hobit: Šmakova dračí poušť', year: '2013' };
@@ -165,4 +156,27 @@ test('streams without card data (concerts) pass through untouched', () => {
   const concert = { name: 'FastShare + Webshare', title: 'Koncert\nfile.mkv', url: 'https://x.example/a' };
   const [out] = presentStreams([concert], parsePrefs({}));
   assert.deepEqual(out, concert);
+});
+
+test('a special episode keeps its season 0 number on the card', async () => {
+  const info = await cardInfoFor(async () => ({ title: 'Show', imdbId: 'tt1', year: '2011', season: 0, episode: 5 }), 'series', 'tt1:0:5');
+  assert.equal(info.episode, 'S00E05');
+});
+
+test('card info gives up when the metadata does not come in time', async () => {
+  const started = Date.now();
+  const info = await cardInfoFor(() => new Promise(() => {}), 'movie', 'tt1', 50);
+  assert.deepEqual(info, {});
+  assert.ok(Date.now() - started < 1000);
+});
+
+test('card info hides a bare IMDb id and survives a metadata error', async () => {
+  assert.equal((await cardInfoFor(async () => ({ title: 'tt7', imdbId: 'tt7', year: '2020' }), 'movie', 'tt7')).title, '');
+  assert.deepEqual(await cardInfoFor(async () => { throw new Error('down'); }, 'movie', 'tt7'), {});
+});
+
+test('a hybrid release shows HYBRID on the picture line', () => {
+  const stream = { name: 'x', title: 'x', url: 'https://x.example/h', _card: { provider: 'FastShare', quality: '4K', size: 0, badges: ['DV', 'HDR10', 'HYBRID', 'HEVC'], filename: 'f.mkv' } };
+  const [card] = presentStreams([stream], parsePrefs({}));
+  assert.ok(card.title.split('\n').includes('📺 4K DV HDR10 HYBRID HEVC'));
 });

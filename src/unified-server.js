@@ -232,8 +232,8 @@ app.get('/', (req, res) => res.redirect('/configure'));
 app.get('/health', (req, res) => res.json({
   ok: true,
   version: VERSION,
-  addon: 'FastShare + Webshare',
-  providers: ['fastshare', 'webshare'],
+  addon: webshareEnabled() ? 'FastShare + Webshare' : 'FastShare',
+  providers: webshareEnabled() ? ['fastshare', 'webshare'] : ['fastshare'],
   catalogs: CATALOGS.map(item => item.id),
   architecture: 'unified-v7-catalogs',
   searchMode: 'parallel-two-stage'

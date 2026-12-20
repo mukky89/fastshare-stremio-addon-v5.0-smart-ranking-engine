@@ -96,7 +96,7 @@ function normalizeStream(stream, runtime) {
   };
   return {
     ...sanitized,
-    name: 'FastShare + Webshare',
+    name: provider === 'Webshare' ? 'Webshare' : 'FastShare',
     title: String(sanitized?.title || '').replace(/^⭐?\s*(FastShare|Webshare)/i, provider),
     behaviorHints: hints,
     _provider: provider,

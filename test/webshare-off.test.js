@@ -59,3 +59,20 @@ test('the manifest and the settings page do not mention Webshare while it is off
       await new Promise(resolve => server.close(resolve));
     }
   }));
+
+test('/health and /deploy-info do not list Webshare while it is off', () =>
+  withEnv({ WEBSHARE: undefined }, async () => {
+    const server = runtime.app.listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const base = `http://127.0.0.1:${server.address().port}`;
+      const health = await (await fetch(`${base}/health`)).json();
+      assert.equal(health.addon, 'FastShare');
+      assert.deepEqual(health.providers, ['fastshare']);
+      const info = await (await fetch(`${base}/deploy-info`)).json();
+      assert.doesNotMatch(JSON.stringify(info), /webshare/i);
+    } finally {
+      server.closeAllConnections();
+      await new Promise(resolve => server.close(resolve));
+    }
+  }));

@@ -77,3 +77,10 @@ test('Stremio is told not to keep an empty source list, but may keep a full one'
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+test('in the Nuvio style each source is named by its provider', async () => {
+  const web = { ...film, name: 'Webshare', title: 'Webshare\nFilm 2013 720p.mkv', url: 'https://example.test/w' };
+  const runtime = engine(async () => ({ streams: [film, web] }));
+  const names = (await runtime.buildQualityResponse(request('tt-names'))).streams.map(stream => stream.name).sort();
+  assert.deepEqual(names, ['FastShare', 'Webshare']);
+});
