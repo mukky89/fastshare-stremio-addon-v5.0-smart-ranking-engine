@@ -5,7 +5,7 @@ const { VERSION, TMDB_API_KEY, TMDB_READ_ACCESS_TOKEN } = require('./config');
 const { manifestCatalogs } = require('./browse-catalogs');
 const { seasonalBackground } = require('./seasonal-theme');
 const { decodeConfig, parsePrefs } = require('./stream-presenter');
-const { webshareEnabled } = require('./feature-flags');
+const { webshareEnabled, addonPart } = require('./feature-flags');
 require('./catalog-profile');
 
 const VISIBLE_CATALOGS = new Set([
@@ -31,8 +31,26 @@ function installManifestCompat(runtime) {
     return host ? `${protocol}://${host}` : '';
   }
 
+  function sourcesManifest(baseUrl) {
+    return {
+      id: 'community.fastshare.sources',
+      version: VERSION,
+      name: '⚡ FastShare zdroje',
+      description: 'Zdroje z ⚡ FastShare k filmom, seriálom a koncertom. Riadky na hlavnej stránke a TV dáva hlavný addon FastShare.',
+      logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
+      background: seasonalBackground(baseUrl),
+      resources: [{ name: 'stream', types: ['movie', 'series'], idPrefixes: ['tt', 'concert', 'person-credit:'] }],
+      types: ['movie', 'series'],
+      catalogs: [],
+      idPrefixes: ['tt', 'concert', 'person-credit:'],
+      behaviorHints: { configurable: true, configurationRequired: false }
+    };
+  }
+
   function manifest(configToken = null, baseUrl = '') {
     const web = webshareEnabled();
+    const part = addonPart(configToken ? decodeConfig(configToken) : {});
+    if (part === 'sources') return sourcesManifest(baseUrl);
     return {
       id: 'community.fastshare.webshare.unified',
       version: VERSION,
@@ -42,7 +60,10 @@ function installManifestCompat(runtime) {
         : 'Filmy, seriály a TV z ⚡ FastShare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.',
       logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
       background: seasonalBackground(baseUrl),
-      resources: ['catalog', 'meta', 'stream'],
+      // While split, film and series streams come from the sources addon.
+      resources: part === 'rows'
+        ? ['catalog', 'meta', { name: 'stream', types: ['tv'], idPrefixes: ['fstv:'] }]
+        : ['catalog', 'meta', 'stream'],
       types: ['movie', 'series', 'tv'],
       catalogs: manifestCatalogs(
         CATALOGS.filter(item => VISIBLE_CATALOGS.has(item.id)),

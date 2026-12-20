@@ -16,4 +16,11 @@ function splitSources() {
   return String(process.env.SPLIT_SOURCES || '').toLowerCase() === 'on';
 }
 
-module.exports = { webshareEnabled, splitSources };
+// Which part of the addon a config token installs: 'sources' (film and series
+// streams only), 'rows' (board rows, meta and TV while split is on) or 'all'.
+function addonPart(cfg = {}) {
+  if (cfg && cfg.part === 'sources') return 'sources';
+  return splitSources() ? 'rows' : 'all';
+}
+
+module.exports = { webshareEnabled, splitSources, addonPart };

@@ -8,6 +8,7 @@
 
 const { bytesToHuman } = require('./utils');
 const { ROW_GROUPS } = require('./browse-catalogs');
+const { addonPart } = require('./feature-flags');
 
 const ROW_GROUP_IDS = new Set(ROW_GROUPS.map(group => group.id));
 
@@ -162,6 +163,9 @@ function installStreamPresenter(runtime) {
 
   async function send(req, res) {
     if (req.params.config) res.set('Cache-Control', 'private, max-age=60');
+    // TV streams are answered before this route; film and series streams
+    // belong to the sources addon while the addon is split.
+    if (addonPart(decodeConfig(req.params.config)) === 'rows') return res.json({ streams: [] });
     try {
       const result = await runtime.buildQualityResponse(req);
       const prefs = parsePrefs(decodeConfig(req.params.config));
