@@ -5,6 +5,7 @@ const { VERSION, TMDB_API_KEY, TMDB_READ_ACCESS_TOKEN } = require('./config');
 const { manifestCatalogs } = require('./browse-catalogs');
 const { seasonalBackground } = require('./seasonal-theme');
 const { decodeConfig, parsePrefs } = require('./stream-presenter');
+const { webshareEnabled } = require('./feature-flags');
 require('./catalog-profile');
 
 const VISIBLE_CATALOGS = new Set([
@@ -31,11 +32,14 @@ function installManifestCompat(runtime) {
   }
 
   function manifest(configToken = null, baseUrl = '') {
+    const web = webshareEnabled();
     return {
       id: 'community.fastshare.webshare.unified',
       version: VERSION,
-      name: 'FastShare + Webshare',
-      description: 'Filmy a seriály z ⚡ FastShare a 🌐 Webshare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.',
+      name: web ? 'FastShare + Webshare' : 'FastShare',
+      description: web
+        ? 'Filmy a seriály z ⚡ FastShare a 🌐 Webshare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.'
+        : 'Filmy, seriály a TV z ⚡ FastShare: CZ/SK vyhľadávanie, overený dabing, prehľadné zdroje a filtre podľa jazyka, kvality a veľkosti.',
       logo: baseUrl ? `${baseUrl}/logo.png` : 'https://www.stremio.com/website/stremio-logo-small.png',
       background: seasonalBackground(baseUrl),
       resources: ['catalog', 'meta', 'stream'],
@@ -52,8 +56,10 @@ function installManifestCompat(runtime) {
       config: [
         { key: 'username', type: 'text', title: 'FastShare username' },
         { key: 'password', type: 'password', title: 'FastShare password' },
-        { key: 'webshareUsername', type: 'text', title: 'Webshare username / email' },
-        { key: 'websharePassword', type: 'password', title: 'Webshare password' }
+        ...(web ? [
+          { key: 'webshareUsername', type: 'text', title: 'Webshare username / email' },
+          { key: 'websharePassword', type: 'password', title: 'Webshare password' }
+        ] : [])
       ]
     };
   }

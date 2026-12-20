@@ -5,6 +5,9 @@ const { login: webshareLogin } = require('./webshare');
 const { parsePrefs, decodeConfig } = require('./stream-presenter');
 const { seasonalPageCss } = require('./seasonal-theme');
 const { ROW_GROUPS } = require('./browse-catalogs');
+const { webshareEnabled } = require('./feature-flags');
+
+const providersLabel = () => (webshareEnabled() ? 'FastShare + Webshare' : 'FastShare');
 
 function esc(value) {
   return String(value || '').replace(/[&<>"']/g, c => ({
@@ -33,7 +36,9 @@ function credentialsFromForm(body = {}, saved = {}) {
   };
   return {
     fast: pick('username', 'password', 'username', 'password'),
-    web: pick('webshareUsername', 'websharePassword', 'webshareUsername', 'websharePassword')
+    web: webshareEnabled()
+      ? pick('webshareUsername', 'websharePassword', 'webshareUsername', 'websharePassword')
+      : { username: '', password: '' }
   };
 }
 
@@ -45,6 +50,7 @@ function select(name, current, options) {
 
 function settingsFields(saved = {}) {
   const prefs = parsePrefs(saved);
+  const web = webshareEnabled();
   return `
           <h2>Zobrazenie a filtre</h2>
           <label>Vzhľad zdrojov</label>
@@ -68,12 +74,12 @@ function settingsFields(saved = {}) {
           ${select('maxSizeGB', prefs.maxSizeGB, [
             [0, 'Bez obmedzenia'], [2, 'Do 2 GB'], [5, 'Do 5 GB'], [10, 'Do 10 GB'], [20, 'Do 20 GB']
           ])}
-          <label class="check"><input type="checkbox" name="dedupe" value="1"${prefs.dedupe ? ' checked' : ''}> Rovnaký súbor na FastShare aj Webshare ukázať len raz</label>
+          <label class="check"><input type="checkbox" name="dedupe" value="1"${prefs.dedupe ? ' checked' : ''}> ${web ? 'Rovnaký súbor na FastShare aj Webshare ukázať len raz' : 'Rovnaký súbor ukázať len raz'}</label>
           <p class="hint">Ak filtrom nevyhovie žiadny zdroj, zobrazia sa všetky, aby zoznam nebol prázdny.</p>
           <h2>Riadky na hlavnej stránke</h2>
           <input type="hidden" name="rowsShown" value="1">
           ${ROW_GROUPS.map(group => `<label class="check"><input type="checkbox" name="rows" value="${esc(group.id)}"${prefs.hideRows.includes(group.id) ? '' : ' checked'}> ${esc(group.label)}</label>`).join('\n          ')}
-          <p class="hint">Každý riadok ukazuje len tituly, ktoré sú naozaj na tvojom FastShare alebo Webshare. Po zmene addon v Stremiu nainštaluj znova.</p>`;
+          <p class="hint">Každý riadok ukazuje len tituly, ktoré sú naozaj na tvojom ${web ? 'FastShare alebo Webshare' : 'FastShare'}. Po zmene addon v Stremiu nainštaluj znova.</p>`;
 }
 
 function installConfigurator(runtime) {
@@ -97,26 +103,27 @@ function installConfigurator(runtime) {
   }
 
   function page(body) {
-    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FastShare + Webshare konfigurátor</title><link rel="icon" href="/logo.png"><style>body{font-family:Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;background:#111;color:#eee}h1{display:flex;align-items:center;gap:12px}h1 img{width:48px;height:48px;border-radius:10px}input,select,button{font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;background:#222;color:#fff;width:100%;box-sizing:border-box;margin:8px 0}label{display:block;margin-top:10px;color:#bbb}label.check{display:flex;align-items:center;gap:10px;color:#eee}label.check input{width:auto;margin:0}button{background:#1976d2;cursor:pointer}.box{background:#1b1b1b;padding:18px;border-radius:12px;margin:12px 0}.warn{color:#ffd166}.ok{color:#8ee59b}.bad{color:#ff8f8f}.hint{color:#999;font-size:14px}textarea{width:100%;min-height:96px;background:#0b0b0b;color:#9cdcfe;border:1px solid #444;border-radius:8px;padding:10px;box-sizing:border-box}a{color:#8ab4ff;display:inline-block;margin:8px 0}${seasonalPageCss()}</style></head><body>${body}</body></html>`;
+    return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${providersLabel()} konfigurátor</title><link rel="icon" href="/logo.png"><style>body{font-family:Arial,sans-serif;max-width:760px;margin:40px auto;padding:0 16px;background:#111;color:#eee}h1{display:flex;align-items:center;gap:12px}h1 img{width:48px;height:48px;border-radius:10px}input,select,button{font-size:16px;padding:12px;border-radius:8px;border:1px solid #444;background:#222;color:#fff;width:100%;box-sizing:border-box;margin:8px 0}label{display:block;margin-top:10px;color:#bbb}label.check{display:flex;align-items:center;gap:10px;color:#eee}label.check input{width:auto;margin:0}button{background:#1976d2;cursor:pointer}.box{background:#1b1b1b;padding:18px;border-radius:12px;margin:12px 0}.warn{color:#ffd166}.ok{color:#8ee59b}.bad{color:#ff8f8f}.hint{color:#999;font-size:14px}textarea{width:100%;min-height:96px;background:#0b0b0b;color:#9cdcfe;border:1px solid #444;border-radius:8px;padding:10px;box-sizing:border-box}a{color:#8ab4ff;display:inline-block;margin:8px 0}${seasonalPageCss()}</style></head><body>${body}</body></html>`;
   }
 
   function form(saved = {}, existingToken = '') {
     const hasSaved = Boolean(existingToken);
     const passHint = hasSaved ? 'nechaj prázdne = ponechať uložené heslo' : '';
+    const web = webshareEnabled();
     return page(`
-      <h1><img src="/logo.png" alt="">FastShare + Webshare</h1>
+      <h1><img src="/logo.png" alt="">${providersLabel()}</h1>
       <div class="box">
         <p>${hasSaved
           ? 'Uprav nastavenia. Heslá nemusíš zadávať znova, ak meno ostáva rovnaké.'
-          : 'Vyplň prihlásenie pre jednu alebo obe služby. Pred vytvorením manifestu server prihlásenie otestuje.'}</p>
+          : web ? 'Vyplň prihlásenie pre jednu alebo obe služby. Pred vytvorením manifestu server prihlásenie otestuje.' : 'Vyplň prihlásenie k FastShare. Pred vytvorením manifestu ho server otestuje.'}</p>
         <form method="post" action="/configure">
           ${hasSaved ? `<input type="hidden" name="existing" value="${esc(existingToken)}">` : ''}
           <h2>⚡ FastShare</h2>
           <input name="username" placeholder="FastShare username" autocomplete="username" value="${esc(saved.username)}">
           <input name="password" type="password" placeholder="FastShare password${passHint ? ` (${passHint})` : ''}" autocomplete="current-password">
-          <h2>🌐 Webshare</h2>
+          ${web ? `<h2>🌐 Webshare</h2>
           <input name="webshareUsername" placeholder="Webshare username alebo e-mail" autocomplete="username" value="${esc(saved.webshareUsername)}">
-          <input name="websharePassword" type="password" placeholder="Webshare password${passHint ? ` (${passHint})` : ''}" autocomplete="current-password">
+          <input name="websharePassword" type="password" placeholder="Webshare password${passHint ? ` (${passHint})` : ''}" autocomplete="current-password">` : ''}
           ${settingsFields(saved)}
           <button type="submit">Otestovať účty a vygenerovať manifest</button>
         </form>
@@ -146,7 +153,7 @@ function installConfigurator(runtime) {
     if (!fastConfigured && !webConfigured) {
       res.status(400).type('html').send(page(`
         <h1>Chýbajú prihlasovacie údaje</h1>
-        <div class="box"><p class="warn">Vyplň kompletné prihlásenie aspoň pre FastShare alebo Webshare.</p><a href="/configure">Späť na konfigurátor</a></div>`));
+        <div class="box"><p class="warn">${webshareEnabled() ? 'Vyplň kompletné prihlásenie aspoň pre FastShare alebo Webshare.' : 'Vyplň meno aj heslo k FastShare.'}</p><a href="/configure">Späť na konfigurátor</a></div>`));
       return;
     }
 
@@ -160,7 +167,7 @@ function installConfigurator(runtime) {
         <h1>Prihlásenie zlyhalo</h1>
         <div class="box">
           <p class="bad"><b>FastShare:</b> ${esc(fastAuth.error || 'prihlásenie zlyhalo')}</p>
-          <p class="bad"><b>Webshare:</b> ${esc(webAuth.error || 'prihlásenie zlyhalo')}</p>
+          ${webshareEnabled() ? `<p class="bad"><b>Webshare:</b> ${esc(webAuth.error || 'prihlásenie zlyhalo')}</p>` : ''}
           <p>Manifest som nevytvoril, pretože by vracal prázdne streamy a katalógy.</p>
           <a href="/configure">Opraviť prihlásenie</a>
         </div>`));
@@ -188,7 +195,7 @@ function installConfigurator(runtime) {
       <h1><img src="/logo.png" alt="">Manifest je pripravený</h1>
       <div class="box">
         <p><b>⚡ FastShare:</b> ${fastStatus}</p>
-        <p><b>🌐 Webshare:</b> ${webStatus}</p>
+        ${webshareEnabled() ? `<p><b>🌐 Webshare:</b> ${webStatus}</p>` : ''}
         <p class="ok"><b>Manifest obsahuje iba providery, ktorým prihlásenie prešlo.</b></p>
         <p class="hint">Pri zmene nastavení Stremio addon nainštaluje znova s novou adresou. Starú verziu v Stremiu potom odinštaluj.</p>
         <textarea readonly onclick="this.select()">${esc(manifestUrl)}</textarea>

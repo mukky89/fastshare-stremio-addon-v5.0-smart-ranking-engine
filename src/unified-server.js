@@ -5,6 +5,7 @@ const { VERSION, MAX_STREAMS, PRIMARY_MATCH_TARGET, SEARCH_CONCURRENCY } = requi
 const { mapWithConcurrency, bytesToHuman } = require('./utils');
 const { login: webshareLogin, searchWebshare, streamUrl: webshareStreamUrl } = require('./webshare');
 const { CATALOGS, buildCatalog } = require('./catalogs');
+const { webshareEnabled } = require('./feature-flags');
 
 const app = runtime.app;
 
@@ -24,10 +25,12 @@ function unifiedConfig(req) {
       username: cfg.username || cfg.fastshareUsername || process.env.FASTSHARE_USERNAME || '',
       password: cfg.password || cfg.fastsharePassword || process.env.FASTSHARE_PASSWORD || ''
     },
-    webshare: {
+    // Every module reads Webshare credentials from here, so blanking them
+    // turns Webshare off everywhere (sources, rows, availability checks).
+    webshare: webshareEnabled() ? {
       username: cfg.webshareUsername || process.env.WEBSHARE_USERNAME || '',
       password: cfg.websharePassword || process.env.WEBSHARE_PASSWORD || ''
-    }
+    } : { username: '', password: '' }
   };
 }
 

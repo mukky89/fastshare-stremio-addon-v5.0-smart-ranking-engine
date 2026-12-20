@@ -16,11 +16,20 @@ test('form settings are stored as validated preferences', () => {
 
 test('blank passwords keep the saved ones when the username is unchanged', () => {
   const saved = { username: 'fan', password: 'old-fs', webshareUsername: 'web', websharePassword: 'old-ws' };
-  const kept = credentialsFromForm({ username: 'fan', password: '', webshareUsername: 'web', websharePassword: '' }, saved);
+  const before = process.env.WEBSHARE;
+  process.env.WEBSHARE = 'on';
+  let kept;
+  try {
+    kept = credentialsFromForm({ username: 'fan', password: '', webshareUsername: 'web', websharePassword: '' }, saved);
+  } finally {
+    if (before === undefined) delete process.env.WEBSHARE; else process.env.WEBSHARE = before;
+  }
   assert.deepEqual(kept, {
     fast: { username: 'fan', password: 'old-fs' },
     web: { username: 'web', password: 'old-ws' }
   });
+  // With Webshare off (the default) its fields are ignored.
+  assert.deepEqual(credentialsFromForm({ webshareUsername: 'web', websharePassword: 'x' }, saved).web, { username: '', password: '' });
 
   const changedUser = credentialsFromForm({ username: 'someone-else', password: '' }, saved);
   assert.equal(changedUser.fast.password, '');
