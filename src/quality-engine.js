@@ -151,7 +151,7 @@ async function buildQualityResponse(runtime, req, debug = false) {
       });
     } else repairQueue.delete(`${req.params?.type}:${req.params?.id}`);
     if (!debug) {
-      cacheSet(key, result);
+      if (streams.length && !concert?.timedOut) cacheSet(key, result);
       return result;
     }
     return {
@@ -188,8 +188,11 @@ async function buildQualityResponse(runtime, req, debug = false) {
   } else {
     repairQueue.delete(`${req.params?.type}:${req.params?.id}`);
   }
+  // Only found sources are kept. A search that timed out keeps running and
+  // caches its own result, so the next request finds it; an empty answer
+  // kept here would hide it for STREAM_CACHE_TTL_MS.
   if (!debug) {
-    cacheSet(key, result);
+    if (streams.length && !fastshare?.timedOut && !webshare?.timedOut) cacheSet(key, result);
     return result;
   }
 

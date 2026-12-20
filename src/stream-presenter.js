@@ -230,8 +230,12 @@ function installStreamPresenter(runtime) {
       const info = carded && typeof runtime.getMeta === 'function'
         ? await cardInfoFor(runtime.getMeta, req.params.type, req.params.id)
         : {};
-      res.json({ ...result, streams: presentStreams(result?.streams, prefs, info) });
+      const streams = presentStreams(result?.streams, prefs, info);
+      // An empty list may only mean FastShare was slow: Stremio must ask again.
+      if (!streams.length) res.set('Cache-Control', 'no-store');
+      res.json({ ...result, streams });
     } catch (error) {
+      res.set('Cache-Control', 'no-store');
       res.json({ streams: [], error: String(error?.message || error) });
     }
   }
