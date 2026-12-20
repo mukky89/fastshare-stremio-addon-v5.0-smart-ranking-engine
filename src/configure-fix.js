@@ -5,7 +5,7 @@ const { login: webshareLogin } = require('./webshare');
 const { parsePrefs, decodeConfig } = require('./stream-presenter');
 const { seasonalPageCss } = require('./seasonal-theme');
 const { ROW_GROUPS } = require('./browse-catalogs');
-const { webshareEnabled, splitSources } = require('./feature-flags');
+const { webshareEnabled, splitSources, addonPart } = require('./feature-flags');
 
 const providersLabel = () => (webshareEnabled() ? 'FastShare + Webshare' : 'FastShare');
 
@@ -61,10 +61,24 @@ function select(name, current, options) {
   return `<select name="${name}">${items.join('')}</select>`;
 }
 
-function settingsFields(saved = {}) {
+// While split, each addon's page shows only what that addon uses: filters
+// and card style in the sources addon, board rows in the main one. Saving
+// keeps the settings the page did not show.
+function prefsForPart(part, body = {}, saved = {}) {
+  const fromForm = prefsFromForm(body);
+  const before = parsePrefs(saved);
+  if (part === 'rows') return { ...before, hideRows: fromForm.hideRows };
+  if (part === 'sources') return { ...fromForm, hideRows: before.hideRows };
+  return fromForm;
+}
+
+function settingsFields(saved = {}, part = 'all') {
   const prefs = parsePrefs(saved);
   const web = webshareEnabled();
-  return `
+  const filters = part === 'rows'
+    ? `
+          <p class="hint">Filtre a vzhľad zdrojov nastavíš v addone ⚡ FastShare zdroje – v Stremiu pri ňom klikni na ozubené koliesko.</p>`
+    : `
           <h2>Zobrazenie a filtre</h2>
           <label>Vzhľad zdrojov</label>
           ${select('cardStyle', prefs.cardStyle, [
@@ -88,11 +102,16 @@ function settingsFields(saved = {}) {
             [0, 'Bez obmedzenia'], [2, 'Do 2 GB'], [5, 'Do 5 GB'], [10, 'Do 10 GB'], [20, 'Do 20 GB']
           ])}
           <label class="check"><input type="checkbox" name="dedupe" value="1"${prefs.dedupe ? ' checked' : ''}> ${web ? 'Rovnaký súbor na FastShare aj Webshare ukázať len raz' : 'Rovnaký súbor ukázať len raz'}</label>
-          <p class="hint">Ak filtrom nevyhovie žiadny zdroj, zobrazia sa všetky, aby zoznam nebol prázdny.</p>
+          <p class="hint">Ak filtrom nevyhovie žiadny zdroj, zobrazia sa všetky, aby zoznam nebol prázdny.</p>`;
+  const rows = part === 'sources'
+    ? `
+          <p class="hint">Riadky na hlavnej stránke nastavíš v hlavnom addone FastShare.</p>`
+    : `
           <h2>Riadky na hlavnej stránke</h2>
           <input type="hidden" name="rowsShown" value="1">
           ${ROW_GROUPS.map(group => `<label class="check"><input type="checkbox" name="rows" value="${esc(group.id)}"${prefs.hideRows.includes(group.id) ? '' : ' checked'}> ${esc(group.label)}</label>`).join('\n          ')}
           <p class="hint">Každý riadok ukazuje len tituly, ktoré sú naozaj na tvojom ${web ? 'FastShare alebo Webshare' : 'FastShare'}. Po zmene addon v Stremiu nainštaluj znova.</p>`;
+  return filters + rows;
 }
 
 function installConfigurator(runtime) {
@@ -123,7 +142,9 @@ function installConfigurator(runtime) {
   // from the saved token, so no password has to be typed again.
   function sourcesBox(saved, hasSaved, baseUrl) {
     if (!splitSources() || !hasSaved || saved.part === 'sources' || !baseUrl) return '';
-    const url = `${baseUrl}/${encodeConfig({ ...saved, part: 'sources' })}/manifest.json`;
+    const { webshareUsername, websharePassword, ...withoutWebshare } = saved;
+    const cfg = webshareEnabled() ? saved : withoutWebshare;
+    const url = `${baseUrl}/${encodeConfig({ ...cfg, part: 'sources' })}/manifest.json`;
     return `
       <div class="box">
         <h2>⚡ FastShare zdroje</h2>
@@ -150,7 +171,7 @@ function installConfigurator(runtime) {
           ${web ? `<h2>🌐 Webshare</h2>
           <input name="webshareUsername" placeholder="Webshare username alebo e-mail" autocomplete="username" value="${esc(saved.webshareUsername)}">
           <input name="websharePassword" type="password" placeholder="Webshare password${passHint ? ` (${passHint})` : ''}" autocomplete="current-password">` : ''}
-          ${settingsFields(saved)}
+          ${settingsFields(saved, addonPart(saved))}
           <button type="submit">Otestovať účty a vygenerovať manifest</button>
         </form>
         <p class="warn">Vygenerovanú URL nezdieľaj verejne. Obsahuje zakódované prihlasovacie údaje.</p>
@@ -172,7 +193,8 @@ function installConfigurator(runtime) {
   app.post('/configure', async (req, res) => {
     const saved = req.body.existing ? decodeConfig(req.body.existing) : {};
     const { fast: fastCreds, web: webCreds } = credentialsFromForm(req.body, saved);
-    const prefs = prefsFromForm(req.body);
+    const part = addonPart(saved);
+    const prefs = prefsForPart(part, req.body, saved);
     const fastConfigured = Boolean(fastCreds.username && fastCreds.password);
     const webConfigured = Boolean(webCreds.username && webCreds.password);
 
@@ -200,7 +222,13 @@ function installConfigurator(runtime) {
       return;
     }
 
-    const token = encodeConfig(savedConfig({ saved, fastCreds, webCreds, fastAuth, webAuth, prefs }));
+    const config = savedConfig({ saved, fastCreds, webCreds, fastAuth, webAuth, prefs });
+    const token = encodeConfig(config);
+    // Reinstalling the main addon puts it at the end of Stremio's list.
+    const rowsNote = part === 'rows' ? `
+        <p class="warn">Pri inštalácii s novou adresou sa tento addon v Stremiu presunie na koniec. Jeho riadky budú potom pod riadkami doplnkov nainštalovaných pred ním (napríklad Stream Cinema). Ak to nechceš, novú adresu neinštaluj.</p>` : '';
+    const sourcesAgain = part === 'rows' ? `${sourcesBox(config, true, publicBaseUrl(req))}
+      <p class="hint">Ak si zmenil heslo, nainštaluj znova aj ⚡ FastShare zdroje a starú verziu odinštaluj.</p>` : '';
     const manifestUrl = `${publicBaseUrl(req)}/${token}/manifest.json`;
     const stremioUrl = `stremio://${manifestUrl.replace(/^https?:\/\//, '')}`;
     const fastStatus = fastConfigured
@@ -221,8 +249,8 @@ function installConfigurator(runtime) {
         <textarea readonly onclick="this.select()">${esc(manifestUrl)}</textarea>
         <a href="${esc(stremioUrl)}">Nainštalovať do Stremia</a><br>
         <a href="${esc(manifestUrl)}" target="_blank">Otvoriť manifest JSON</a><br>
-        <a href="/configure">Vygenerovať iný manifest</a>
-      </div>`));
+        <a href="/configure">Vygenerovať iný manifest</a>${rowsNote}
+      </div>${sourcesAgain}`));
   });
 
   return runtime;
@@ -233,3 +261,4 @@ module.exports.prefsFromForm = prefsFromForm;
 module.exports.credentialsFromForm = credentialsFromForm;
 module.exports.settingsFields = settingsFields;
 module.exports.savedConfig = savedConfig;
+module.exports.prefsForPart = prefsForPart;

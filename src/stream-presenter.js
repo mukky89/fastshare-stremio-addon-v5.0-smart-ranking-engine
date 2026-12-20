@@ -10,6 +10,7 @@ const { bytesToHuman } = require('./utils');
 const { ROW_GROUPS } = require('./browse-catalogs');
 const { addonPart } = require('./feature-flags');
 const { preferredLocalizedTitle } = require('./catalogs');
+const { decodeConcertId } = require('./concert-stream-helper');
 
 const ROW_GROUP_IDS = new Set(ROW_GROUPS.map(group => group.id));
 
@@ -178,6 +179,26 @@ function compactCard(stream, isTop, info = {}) {
   };
 }
 
+// Title, year and episode for the 📖 and 📅 lines. Concert ids carry their
+// title; for films and series the metadata is already cached by the stream
+// search, and cards simply skip these lines without it.
+async function cardInfoFor(getMeta, type, id) {
+  const concert = decodeConcertId(id);
+  if (concert) return { title: concert, year: '', episode: '' };
+  try {
+    const meta = await getMeta(type, id);
+    const title = preferredLocalizedTitle(meta, meta?.title);
+    const pad = n => String(n).padStart(2, '0');
+    return {
+      title: title && title !== meta?.imdbId ? title : '',
+      year: meta?.year || '',
+      episode: meta?.season && meta?.episode ? `S${pad(meta.season)}E${pad(meta.episode)}` : ''
+    };
+  } catch {
+    return {};
+  }
+}
+
 function strip({ _card, _alsoOn, ...stream }) {
   return stream;
 }
@@ -197,23 +218,6 @@ function installStreamPresenter(runtime) {
   const paths = new Set(['/stream/:type/:id.json', '/:config/stream/:type/:id.json']);
   app._router.stack = app._router.stack.filter(layer => !layer.route || !paths.has(layer.route.path));
 
-  // Title, year and episode for the 📖 and 📅 lines; the metadata is already
-  // cached by the stream search, and cards simply skip these lines without it.
-  async function cardInfo(type, id) {
-    try {
-      const meta = await runtime.getMeta(type, id);
-      const title = preferredLocalizedTitle(meta, meta?.title);
-      const pad = n => String(n).padStart(2, '0');
-      return {
-        title: title && title !== meta?.imdbId ? title : '',
-        year: meta?.year || '',
-        episode: meta?.season && meta?.episode ? `S${pad(meta.season)}E${pad(meta.episode)}` : ''
-      };
-    } catch {
-      return {};
-    }
-  }
-
   async function send(req, res) {
     if (req.params.config) res.set('Cache-Control', 'private, max-age=60');
     // TV streams are answered before this route; film and series streams
@@ -223,7 +227,9 @@ function installStreamPresenter(runtime) {
       const result = await runtime.buildQualityResponse(req);
       const prefs = parsePrefs(decodeConfig(req.params.config));
       const carded = prefs.cardStyle !== 'nuvio' && (result?.streams || []).some(stream => stream._card);
-      const info = carded && typeof runtime.getMeta === 'function' ? await cardInfo(req.params.type, req.params.id) : {};
+      const info = carded && typeof runtime.getMeta === 'function'
+        ? await cardInfoFor(runtime.getMeta, req.params.type, req.params.id)
+        : {};
       res.json({ ...result, streams: presentStreams(result?.streams, prefs, info) });
     } catch (error) {
       res.json({ streams: [], error: String(error?.message || error) });
@@ -240,3 +246,4 @@ module.exports.parsePrefs = parsePrefs;
 module.exports.formatLanguage = formatLanguage;
 module.exports.presentStreams = presentStreams;
 module.exports.decodeConfig = decodeConfig;
+module.exports.cardInfoFor = cardInfoFor;

@@ -3,6 +3,8 @@
 const { login: fastshareLogin, searchFastshare, streamUrl: fastshareStreamUrl } = require('./fastshare');
 const { login: webshareLogin, searchWebshare, streamUrl: webshareStreamUrl } = require('./webshare');
 const { mapWithConcurrency, normalize } = require('./utils');
+const { detectBadgeTags } = require('./badges');
+const { detectQuality } = require('./ranking');
 
 function decodeConcertId(id) {
   const raw = String(id || '');
@@ -43,6 +45,28 @@ function qualityScore(name) {
   return 0;
 }
 
+// One concert stream; `_card` lets stream-presenter draw the same card as for films.
+function concertStream(file, url) {
+  return {
+    name: 'FastShare + Webshare',
+    title: `${file.provider}\n${file.name}`,
+    url,
+    behaviorHints: {
+      bingeGroup: 'fastshare-webshare-unified-concert',
+      filename: file.name,
+      videoSize: Number(file.size || 0) || undefined
+    },
+    _card: {
+      provider: file.provider,
+      quality: file.quality || detectQuality(file.name || ''),
+      size: Number(file.size || 0),
+      duration: file.durationText || '',
+      badges: detectBadgeTags(file.name, file),
+      filename: file.name
+    }
+  };
+}
+
 async function buildConcertStreams(runtime, req) {
   const title = decodeConcertId(req?.params?.id);
   if (!title) return { streams: [] };
@@ -73,18 +97,9 @@ async function buildConcertStreams(runtime, req) {
       ? fastshareStreamUrl(file, fa.hash)
       : await webshareStreamUrl(file, wa.token);
     if (!url) return null;
-    return {
-      name: 'FastShare + Webshare',
-      title: `${file.provider}\n${file.name}`,
-      url,
-      behaviorHints: {
-        bingeGroup: 'fastshare-webshare-unified-concert',
-        filename: file.name,
-        videoSize: Number(file.size || 0) || undefined
-      }
-    };
+    return concertStream(file, url);
   });
   return { streams: resolved.filter(Boolean) };
 }
 
-module.exports = { buildConcertStreams, decodeConcertId };
+module.exports = { buildConcertStreams, decodeConcertId, concertStream };
